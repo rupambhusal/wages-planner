@@ -68,6 +68,25 @@
       </div>
     </header>
 
+    <!-- Backup & Export Controls -->
+<div class="flex flex-wrap items-center gap-2 mt-3">
+  <button type="button" onclick="exportBackupJSON()"
+    class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+    Export Backup (JSON)
+  </button>
+
+  <button type="button" onclick="document.getElementById('importBackupInput').click()"
+    class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
+    Import Backup
+  </button>
+  <input type="file" id="importBackupInput" accept=".json" class="hidden" onchange="importBackupJSON(event)">
+
+  <button type="button" onclick="exportShiftsCSV()"
+    class="px-3 py-1.5 text-xs font-medium rounded-lg border border-emerald-500 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 transition">
+    Export Shifts (CSV)
+  </button>
+</div>
+
     <!-- Top Daily Check-In Banner: "How was the work?" -->
     <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60 space-y-3">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
@@ -1145,6 +1164,89 @@
         console.error('Could not load from database:', err);
       }
       renderAll();
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(appData, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `wages-planner-backup-${today}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (!parsed || typeof parsed !== 'object') {
+            alert('Invalid backup file format.');
+            return;
+          }
+          appData = parsed;
+          saveData();
+          renderAll();
+          alert('Backup restored and saved to database!');
+        } catch (err) {
+          alert('Could not read backup file. Please choose a valid .json backup.');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function exportShiftsCSV() {
+      const rows = [['Date', 'Job', 'Shift', 'Start', 'End', 'Hours', 'Rate (£)', 'Pay (£)']];
+      const jobs = Array.isArray(appData.jobs) ? appData.jobs : [];
+
+      jobs.forEach(job => {
+        const shiftsMap = job.shifts || job.logs || {};
+        Object.entries(shiftsMap).forEach(([date, entry]) => {
+          const rate = Number(job.rate || job.hourlyRate || 0);
+          const hours = Number(entry.hours || 0);
+          const pay = (hours * rate).toFixed(2);
+          
+          // Convert number/timestamp/string date into DD/MM/YYYY format
+          let formattedDate = date;
+          const numDate = Number(date);
+          if (!isNaN(numDate) && numDate > 100000) {
+            const d = new Date(numDate);
+            formattedDate = d.toLocaleDateString('en-GB'); // e.g., 21/12/2026
+          } else if (typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            const [y, m, day] = date.split('-');
+            formattedDate = `${day}/${m}/${y}`;
+          }
+
+          rows.push([
+            formattedDate,
+            job.name || 'Job',
+            entry.type || entry.label || '',
+            entry.start || '',
+            entry.end || '',
+            hours,
+            rate.toFixed(2),
+            pay
+          ]);
+        });
+      });
+
+      const csvContent = rows
+        .map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(','))
+        .join('\n');
+
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `wages-shifts-${today}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
     }
 
     loadFromDatabase();
