@@ -1,0 +1,1134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wages Planner (£)</title>
+  <!-- Tailwind CSS with class-based Dark Mode -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class'
+    };
+  </script>
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200">
+
+  <div class="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
+
+    <!-- Header & Job Switcher -->
+    <header class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h1 class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">Wages Planner</h1>
+          <p class="text-sm text-slate-500 dark:text-slate-400">Track multiple jobs, real shift times, combined late/overtime, and take-home pay.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5">
+          <!-- Dark / Light Mode Toggle Switch -->
+          <button onclick="toggleTheme()" title="Switch Light / Dark mode" class="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300 bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-xl transition">
+            <span id="themeIcon">☀️</span>
+            <span class="relative inline-flex items-center h-5 w-9 rounded-full bg-slate-300 dark:bg-indigo-600 transition-colors">
+              <span id="themeKnob" class="inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow transition-transform translate-x-1 dark:translate-x-4"></span>
+            </span>
+            <span id="themeLabel">Light</span>
+          </button>
+
+          <!-- Master Eye Icon (Always Visible) -->
+          <button id="masterEyeBtn" onclick="toggleMasterPrivacy()" title="Hide/Show all values" class="flex items-center gap-1.5 text-xs font-medium bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 px-3.5 py-2 rounded-xl transition">
+            <span id="masterEyeIcon"></span>
+            <span id="masterEyeLabel">Hide Balance</span>
+          </button>
+
+          <div class="text-sm text-slate-600 dark:text-slate-300 bg-indigo-50 dark:bg-indigo-950/60 px-4 py-2 rounded-xl">
+            Next Payday: <span id="paydayDisplay" class="font-semibold text-indigo-700 dark:text-indigo-300">Not set</span>
+            <span id="countdownDisplay" class="ml-2 text-indigo-500 dark:text-indigo-400"></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Job Tabs -->
+      <div class="flex flex-wrap items-center gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <span class="text-xs font-medium text-slate-400 mr-1">View:</span>
+        <div id="jobTabs" class="flex flex-wrap gap-2"></div>
+        <button onclick="toggleNewJobForm()" class="px-3 py-1.5 rounded-xl bg-slate-900 dark:bg-indigo-500 hover:bg-slate-800 dark:hover:bg-indigo-400 text-white text-xs font-medium transition">
+          + Add Job
+        </button>
+      </div>
+
+      <!-- Hidden Add Job Form -->
+      <div id="newJobForm" class="hidden bg-slate-50 dark:bg-slate-800/60 p-4 rounded-xl border border-slate-200 dark:border-slate-700 grid grid-cols-1 sm:grid-cols-4 gap-3">
+        <input id="newJobName" type="text" placeholder="Job name (e.g. Cafe / Warehouse)" class="sm:col-span-2 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm bg-white dark:bg-slate-900" />
+        <input id="newJobRate" type="number" step="0.01" placeholder="Hourly rate (£)" class="border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm bg-white dark:bg-slate-900" />
+        <button onclick="addJob()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium rounded-xl py-2 px-4 transition">
+          Create Job
+        </button>
+      </div>
+    </header>
+
+    <!-- Top Daily Check-In Banner: "How was the work?" -->
+    <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60 space-y-3">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-base font-bold text-slate-900 dark:text-white">How was the work?</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Adjusts <span id="bannerTargetLabel" class="font-semibold text-indigo-600 dark:text-indigo-400"></span>. You can apply <b>Late</b> and <b>Overtime</b> together on the same shift.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="bannerDate" type="date" onchange="syncBannerDate()" class="border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800" />
+          <select id="bannerJobSelect" onchange="renderBannerStatus()" class="border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-800"></select>
+
+          <button onclick="applyWorkCheck('ontime')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+            On time
+          </button>
+          <button onclick="openBannerPanel('late')" class="bg-amber-500 hover:bg-amber-600 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+            Late
+          </button>
+          <button onclick="openBannerPanel('early_ot')" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-4 py-2 rounded-xl transition">
+            Early leave / Overtime
+          </button>
+        </div>
+      </div>
+
+      <!-- Feedback / Status Message -->
+      <p id="bannerFeedback" class="hidden text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-3 py-1.5 rounded-lg"></p>
+
+      <!-- Late Options Panel -->
+      <div id="latePanel" class="hidden bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 rounded-xl p-4 space-y-2">
+        <p class="text-xs font-semibold text-amber-900 dark:text-amber-200">How many minutes late? (Moves Start Time forward — keeps any Overtime/Early leave)</p>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="applyLate(5)" class="bg-white dark:bg-slate-900 hover:bg-amber-100 dark:hover:bg-amber-900/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold px-3 py-1.5 rounded-lg">5 min</button>
+          <button onclick="applyLate(10)" class="bg-white dark:bg-slate-900 hover:bg-amber-100 dark:hover:bg-amber-900/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold px-3 py-1.5 rounded-lg">10 min</button>
+          <button onclick="applyLate(15)" class="bg-white dark:bg-slate-900 hover:bg-amber-100 dark:hover:bg-amber-900/40 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200 text-xs font-semibold px-3 py-1.5 rounded-lg">15 min</button>
+          <div class="flex items-center gap-1.5 ml-1">
+            <input id="manualLateInput" type="number" min="1" placeholder="Manual min" class="w-24 border border-amber-300 dark:border-amber-700 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900" />
+            <button onclick="applyManualLate()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Apply</button>
+          </div>
+          <button onclick="clearLate()" class="text-xs text-rose-600 dark:text-rose-400 hover:underline ml-1">Reset Late</button>
+          <button onclick="closeBannerPanels()" class="ml-auto text-xs text-slate-500 dark:text-slate-400 hover:underline">Close</button>
+        </div>
+      </div>
+
+      <!-- Early Leave / Overtime Panel -->
+      <div id="earlyOtPanel" class="hidden bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 rounded-xl p-4 space-y-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-semibold text-indigo-900 dark:text-indigo-200">Adjustment type (keeps any Late start time):</span>
+          <button id="modeOtBtn" onclick="setEarlyOtMode('ot')" class="bg-indigo-600 text-white text-xs font-semibold px-3 py-1 rounded-lg">Overtime (Add to End Time)</button>
+          <button id="modeEarlyBtn" onclick="setEarlyOtMode('early')" class="bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1 rounded-lg">Left Early (Subtract from End Time)</button>
+          <button onclick="clearEndAdjust()" class="text-xs text-rose-600 dark:text-rose-400 hover:underline ml-1">Reset End</button>
+          <button onclick="closeBannerPanels()" class="ml-auto text-xs text-slate-500 dark:text-slate-400 hover:underline">Close</button>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <button onclick="applyEarlyOt(5)" class="bg-white dark:bg-slate-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-lg">5 min</button>
+          <button onclick="applyEarlyOt(10)" class="bg-white dark:bg-slate-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-lg">10 min</button>
+          <button onclick="applyEarlyOt(15)" class="bg-white dark:bg-slate-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-lg">15 min</button>
+          <button onclick="applyEarlyOt(20)" class="bg-white dark:bg-slate-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-lg">20 min</button>
+          <button onclick="applyEarlyOt(25)" class="bg-white dark:bg-slate-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-lg">25 min</button>
+          <button onclick="applyEarlyOt(30)" class="bg-white dark:bg-slate-900 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1.5 rounded-lg">30 min</button>
+          <div class="flex items-center gap-1.5 ml-1">
+            <input id="manualEarlyOtInput" type="number" min="1" placeholder="Manual min" class="w-24 border border-indigo-300 dark:border-indigo-700 rounded-lg px-2.5 py-1.5 text-xs bg-white dark:bg-slate-900" />
+            <button onclick="applyManualEarlyOt()" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold px-3 py-1.5 rounded-lg">Apply</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary KPI Cards (With Individual Eye Icons) -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-400" id="earnedCardLabel">Total Wages</p>
+          <button onclick="toggleCardEye('wages')" id="eyeWagesBtn" title="Hide/Show wages" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"></button>
+        </div>
+        <p id="totalEarnedCard" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">£0.00</p>
+        <p id="takeHomeSubtext" class="text-xs text-slate-500 dark:text-slate-400 mt-1">Set your pay dates below</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-400">Total Shifts / Hours</p>
+          <button onclick="toggleCardEye('shifts')" id="eyeShiftsBtn" title="Hide/Show shifts & hours" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"></button>
+        </div>
+        <p id="totalHoursCard" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">0 hrs</p>
+        <p id="totalShiftsText" class="text-xs text-emerald-600 dark:text-emerald-400 mt-1">0 shifts logged</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <div class="flex items-center justify-between">
+          <p class="text-xs font-medium uppercase tracking-wide text-slate-400" id="rateCardLabel">Pay per Hour</p>
+          <button onclick="toggleCardEye('rate')" id="eyeRateBtn" title="Hide/Show pay rate" class="text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition"></button>
+        </div>
+        <p id="rateCard" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">£12.50</p>
+        <p id="shiftCountText" class="text-xs text-slate-500 dark:text-slate-400 mt-1">0 shift types saved</p>
+      </div>
+
+      <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <p class="text-xs font-medium uppercase tracking-wide text-slate-400">Holidays Remaining</p>
+        <p id="holidayCard" class="text-2xl font-bold text-slate-900 dark:text-white mt-1">28 days</p>
+        <p id="holidayUsedText" class="text-xs text-amber-600 dark:text-amber-400 mt-1">0 days used</p>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+
+      <!-- Left Column -->
+      <div class="lg:col-span-4 space-y-6">
+
+        <!-- Interactive Monthly Calendar -->
+        <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-2">
+            <button onclick="changeMonth(-1)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium">&lt;</button>
+            <h2 id="calendarMonthLabel" class="text-sm font-semibold text-slate-900 dark:text-white">Month Year</h2>
+            <button onclick="changeMonth(1)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium">&gt;</button>
+          </div>
+
+          <div id="paintBanner" class="hidden mb-3 px-3 py-1.5 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-[11px] text-indigo-700 dark:text-indigo-300 flex items-center justify-between">
+            <span>Tap days to add: <strong id="paintShiftName"></strong></span>
+            <button onclick="clearPaintMode()" class="font-semibold underline">Stop</button>
+          </div>
+
+          <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-medium text-slate-400 mb-1">
+            <div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div><div>Sun</div>
+          </div>
+          <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+
+          <div id="calendarLegend" class="flex flex-wrap gap-2.5 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400"></div>
+        </section>
+
+        <!-- All Jobs: Selected Date Details Card -->
+        <section id="selectedDayDetailsCard" class="hidden bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60 space-y-3">
+          <div class="flex items-center justify-between">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Shifts on <span id="detailsDateTitle" class="text-indigo-600 dark:text-indigo-400"></span></h2>
+          </div>
+          <div id="detailsShiftsList" class="space-y-2"></div>
+          <div id="detailsDailyTotal" class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200"></div>
+        </section>
+
+        <!-- Daily Check-In & Fast Paint (Single Job) -->
+        <section id="checkInSection" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60">
+          <div class="flex items-center justify-between mb-1">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Add Shift to Calendar</h2>
+            <label class="flex items-center gap-1.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 cursor-pointer">
+              <input id="paintModeToggle" type="checkbox" onchange="onPaintToggle()" class="rounded text-indigo-600" />
+              Fast Paint Mode
+            </label>
+          </div>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Pick a date, or turn on <b>Fast Paint Mode</b> to click a shift once and tap multiple calendar days.</p>
+
+          <label class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Selected Date</label>
+          <input id="logDate" type="date" onchange="syncLogDate()" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm mb-3 bg-white dark:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-indigo-400" />
+
+          <div id="quickShiftButtons" class="grid grid-cols-1 gap-2 mb-2"></div>
+
+          <div class="grid grid-cols-2 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+            <button onclick="handleSpecialClick('holiday')" id="btnHoliday" class="bg-amber-100 dark:bg-amber-900/50 hover:bg-amber-200 dark:hover:bg-amber-800/60 text-amber-800 dark:text-amber-200 text-xs font-medium py-2 px-3 rounded-xl transition">
+              Holiday (Paid)
+            </button>
+            <button onclick="handleSpecialClick('off')" id="btnOff" class="bg-rose-50 dark:bg-rose-900/40 hover:bg-rose-100 dark:hover:bg-rose-800/50 text-rose-700 dark:text-rose-200 text-xs font-medium py-2 px-3 rounded-xl transition">
+              Day Off (Unpaid)
+            </button>
+          </div>
+        </section>
+
+        <!-- Create Shift Types (With Start & End Times) -->
+        <section id="shiftTypesSection" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+          <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Shift Types</h2>
+          <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Create reusable shifts with start & end times for <span id="shiftJobLabel" class="font-semibold text-indigo-600 dark:text-indigo-400">this job</span>.</p>
+
+          <div class="space-y-2 mb-3" id="shiftTypeList"></div>
+
+          <div class="space-y-2 pt-3 border-t border-slate-100 dark:border-slate-800 text-sm">
+            <input id="newShiftName" type="text" placeholder="Shift name (e.g. Evening, Morning)" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-xs bg-white dark:bg-slate-800" />
+            <div class="grid grid-cols-2 gap-2">
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">Start Time</label>
+                <input id="newShiftStart" type="time" value="17:00" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800" />
+              </div>
+              <div>
+                <label class="block text-[10px] text-slate-400 mb-0.5">End Time</label>
+                <input id="newShiftEnd" type="time" value="22:00" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-1.5 text-xs bg-white dark:bg-slate-800" />
+              </div>
+            </div>
+            <div class="flex items-center gap-2">
+              <label class="text-[11px] text-slate-500 dark:text-slate-400">Shift Color:</label>
+              <input id="newShiftColor" type="color" value="#6366f1" class="w-12 h-7 rounded-lg border border-slate-200 dark:border-slate-700 cursor-pointer bg-transparent" />
+              <button onclick="addShiftType()" class="flex-1 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 rounded-xl transition">
+                + Add Shift Type
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Job Pay Setup + Tax Section -->
+        <section id="jobSetupSection" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-3">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white">Job Pay Setup</h2>
+            <button onclick="deleteCurrentJob()" class="text-xs text-rose-500 hover:underline">Delete Job</button>
+          </div>
+
+          <div class="space-y-3 text-sm">
+            <div>
+              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Job Name</label>
+              <input id="jobNameInput" type="text" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Hourly Rate (£)</label>
+                <input id="hourlyRate" type="number" step="0.01" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Yearly Holidays</label>
+                <input id="holidayAllowance" type="number" min="0" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Pay Period From</label>
+                <input id="periodStart" type="date" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
+              </div>
+              <div>
+                <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Pay Period To</label>
+                <input id="periodEnd" type="date" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
+              </div>
+            </div>
+            <div>
+              <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Payday Date</label>
+              <input id="payDate" type="date" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
+            </div>
+
+            <!-- Tax & Take-Home Section -->
+            <div class="pt-3 mt-2 border-t border-slate-100 dark:border-slate-800 space-y-2.5">
+              <div class="flex items-center justify-between">
+                <h3 class="text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400">Tax & Take-Home Estimate</h3>
+                <label class="flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400 cursor-pointer">
+                  <input id="taxEnabled" type="checkbox" class="rounded" />
+                  Enable
+                </label>
+              </div>
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Est. Tax / NI (%)</label>
+                  <input id="taxRate" type="number" step="0.5" min="0" max="100" placeholder="e.g. 20" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs bg-white dark:bg-slate-800" />
+                </div>
+                <div>
+                  <label class="block text-[11px] text-slate-500 dark:text-slate-400 mb-1">Fixed Deduction (£)</label>
+                  <input id="fixedDeduction" type="number" step="0.5" min="0" placeholder="e.g. 0" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-1.5 text-xs bg-white dark:bg-slate-800" />
+                </div>
+              </div>
+              <div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3 text-xs space-y-1">
+                <div class="flex justify-between"><span>Gross Pay:</span><span id="taxGrossVal" class="font-semibold">£0.00</span></div>
+                <div class="flex justify-between text-rose-600 dark:text-rose-400"><span>Est. Tax & Deductions:</span><span id="taxDeductVal">-£0.00</span></div>
+                <div class="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold border-t border-slate-200 dark:border-slate-700 pt-1"><span>Est. Take-Home:</span><span id="taxNetVal">£0.00</span></div>
+              </div>
+            </div>
+
+            <button onclick="saveJobSettings()" class="w-full bg-slate-900 dark:bg-indigo-600 hover:bg-slate-800 dark:hover:bg-indigo-500 text-white font-medium py-2.5 rounded-xl transition">
+              Save Job Setup
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column: Charts & Shift Log -->
+      <div class="lg:col-span-8 space-y-6">
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+          <section class="md:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-4" id="barChartTitle">Daily Earnings (£)</h2>
+            <div class="h-64">
+              <canvas id="earningsChart"></canvas>
+            </div>
+          </section>
+
+          <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-4" id="pieChartTitle">Shift Breakdown</h2>
+            <div class="h-64 flex items-center justify-center">
+              <canvas id="statusPieChart"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+          <div class="flex items-center justify-between mb-4">
+            <h2 class="text-base font-semibold text-slate-900 dark:text-white" id="logTableTitle">Shift & Holiday Log</h2>
+            <button id="clearLogsBtn" onclick="clearJobLogs()" class="text-xs text-rose-600 dark:text-rose-400 hover:underline">Clear This Job's Logs</button>
+          </div>
+          <div class="overflow-x-auto">
+            <table class="w-full text-sm text-left">
+              <thead>
+                <tr class="text-xs text-slate-400 border-b border-slate-100 dark:border-slate-800">
+                  <th class="py-2">Date</th>
+                  <th class="py-2" id="jobColHeader">Job</th>
+                  <th class="py-2">Shift</th>
+                  <th class="py-2">Time</th>
+                  <th class="py-2">Hours</th>
+                  <th class="py-2">Earned</th>
+                  <th class="py-2">Status / Note</th>
+                  <th class="py-2"></th>
+                </tr>
+              </thead>
+              <tbody id="logTableBody" class="divide-y divide-slate-100 dark:divide-slate-800"></tbody>
+            </table>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---- SVG Eye Icons ----
+    const EYE_OPEN_SVG = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/><path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"/></svg>`;
+    const EYE_OFF_SVG = `<svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"/></svg>`;
+
+    // ---- Time Helpers ----
+    function timeToMins(hhmm) {
+      if (!hhmm) return 0;
+      const [h, m] = hhmm.split(':').map(Number);
+      return h * 60 + m;
+    }
+
+    function minsToTime(totalMins) {
+      const wrapped = ((totalMins % 1440) + 1440) % 1440;
+      return `${String(Math.floor(wrapped / 60)).padStart(2, '0')}:${String(wrapped % 60).padStart(2, '0')}`;
+    }
+
+    function formatTime12(hhmm) {
+      if (!hhmm) return '';
+      const [h, m] = hhmm.split(':').map(Number);
+      const suffix = h >= 12 ? 'PM' : 'AM';
+      const h12 = h % 12 || 12;
+      return m === 0 ? `${h12}:00 ${suffix}` : `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+    }
+
+    function formatTimeCompact(hhmm) {
+      if (!hhmm) return '';
+      const [h, m] = hhmm.split(':').map(Number);
+      const suffix = h >= 12 ? 'p' : 'a';
+      const h12 = h % 12 || 12;
+      return m === 0 ? `${h12}${suffix}` : `${h12}:${String(m).padStart(2, '0')}${suffix}`;
+    }
+
+    function calcDurationHours(startHHMM, endHHMM) {
+      let diff = timeToMins(endHHMM) - timeToMins(startHHMM);
+      if (diff <= 0) diff += 1440;
+      return Math.round((diff / 60) * 100) / 100;
+    }
+
+    // ---- Recalculate Log Combining Late + Overtime/Early ----
+    function recalcEntry(entry, hourlyRate) {
+      const late = entry.lateMinutes || 0;
+      const endAdj = entry.endAdjustMinutes || 0; // positive = OT, negative = Early leave
+
+      entry.startTime = minsToTime(timeToMins(entry.baseStart) + late);
+      entry.endTime = minsToTime(timeToMins(entry.baseEnd) + endAdj);
+      entry.hours = calcDurationHours(entry.startTime, entry.endTime);
+      entry.earning = entry.hours * hourlyRate;
+
+      const notes = [];
+      if (late > 0) notes.push(`Late ${late}m`);
+      if (endAdj > 0) notes.push(`Overtime +${endAdj}m`);
+      if (endAdj < 0) notes.push(`Left early ${endAdj}m`);
+      entry.note = notes.length > 0 ? notes.join(' • ') : 'On time ✓';
+    }
+
+    // ---- App State ----
+    const now = new Date();
+    const todayStr = now.toISOString().split('T')[0];
+    const firstOfMonth = new Date(now.getFullYear(), now.getMonth(), 1).toISOString().split('T')[0];
+    const lastOfMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).toISOString().split('T')[0];
+    const defaultPayDate = new Date(now.getFullYear(), now.getMonth() + 1, 5).toISOString().split('T')[0];
+
+    const defaultData = {
+      activeJobId: 'job-1',
+      darkMode: false,
+      privacy: { wages: false, shifts: false, rate: false },
+      jobs: [
+        {
+          id: 'job-1',
+          name: 'Main Job',
+          hourlyRate: 12.50,
+          periodStart: firstOfMonth,
+          periodEnd: lastOfMonth,
+          payDate: defaultPayDate,
+          holidayAllowance: 28,
+          taxEnabled: false,
+          taxRate: 20,
+          fixedDeduction: 0,
+          shiftTypes: [
+            { id: 'st-1', name: 'Evening', startTime: '17:00', endTime: '22:00', color: '#6366f1' },
+            { id: 'st-2', name: 'Morning', startTime: '09:00', endTime: '17:00', color: '#10b981' }
+          ],
+          logs: []
+        }
+      ]
+    };
+
+    let appData = JSON.parse(localStorage.getItem('wages_planner_v3')) || defaultData;
+    if (!appData.privacy) appData.privacy = { wages: false, shifts: false, rate: false };
+    if (typeof appData.darkMode === 'undefined') appData.darkMode = false;
+
+    let barChartInstance = null;
+    let pieChartInstance = null;
+    let viewYear = now.getFullYear();
+    let viewMonth = now.getMonth();
+    let activeBrush = null;
+    let earlyOtMode = 'ot';
+
+    document.getElementById('logDate').value = todayStr;
+    document.getElementById('bannerDate').value = todayStr;
+
+    function saveData() {
+      localStorage.setItem('wages_planner_v3', JSON.stringify(appData));
+    }
+
+    // ---- Theme (Light / Dark Mode) ----
+    function applyTheme() {
+      document.documentElement.classList.toggle('dark', !!appData.darkMode);
+      document.getElementById('themeIcon').textContent = appData.darkMode ? '🌙' : '☀️';
+      document.getElementById('themeLabel').textContent = appData.darkMode ? 'Dark' : 'Light';
+    }
+
+    function toggleTheme() {
+      appData.darkMode = !appData.darkMode;
+      saveData();
+      applyTheme();
+      renderAll(); // redraw chart text colors for dark/light mode
+    }
+
+    function isAllView() { return appData.activeJobId === 'ALL'; }
+    function getActiveJob() { return appData.jobs.find(j => j.id === appData.activeJobId) || appData.jobs[0]; }
+
+    // ---- Privacy ----
+    function allHidden() { return appData.privacy.wages && appData.privacy.shifts && appData.privacy.rate; }
+    function toggleMasterPrivacy() {
+      const target = !allHidden();
+      appData.privacy = { wages: target, shifts: target, rate: target };
+      saveData(); renderAll();
+    }
+    function toggleCardEye(key) { appData.privacy[key] = !appData.privacy[key]; saveData(); renderAll(); }
+    function fmtWages(val) { return appData.privacy.wages ? '£••••' : `£${val.toFixed(2)}`; }
+    function fmtHours(val) { return appData.privacy.shifts ? '•• hrs' : `${val.toFixed(2).replace(/\.00$/, '')} hrs`; }
+    function fmtRate(val) { return appData.privacy.rate ? '£••••/hr' : `£${val.toFixed(2)}/hr`; }
+
+    // ---- Dates ----
+    function syncLogDate() {
+      document.getElementById('bannerDate').value = document.getElementById('logDate').value;
+      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails();
+    }
+    function syncBannerDate() {
+      document.getElementById('logDate').value = document.getElementById('bannerDate').value;
+      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails();
+    }
+
+    // ---- Banner: "How was the work?" (Late + Overtime Combined) ----
+    function renderBannerStatus() {
+      document.getElementById('bannerTargetLabel').textContent = document.getElementById('bannerDate').value;
+      const select = document.getElementById('bannerJobSelect');
+      const prevVal = select.value;
+      select.innerHTML = appData.jobs.map(j => `<option value="${j.id}">${j.name}</option>`).join('');
+      if (!isAllView()) select.value = getActiveJob().id;
+      else if (prevVal && appData.jobs.some(j => j.id === prevVal)) select.value = prevVal;
+    }
+
+    function openBannerPanel(which) {
+      document.getElementById('latePanel').classList.toggle('hidden', which !== 'late');
+      document.getElementById('earlyOtPanel').classList.toggle('hidden', which !== 'early_ot');
+    }
+    function closeBannerPanels() {
+      document.getElementById('latePanel').classList.add('hidden');
+      document.getElementById('earlyOtPanel').classList.add('hidden');
+    }
+    function showBannerFeedback(msg) {
+      const el = document.getElementById('bannerFeedback');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      setTimeout(() => el.classList.add('hidden'), 4500);
+    }
+
+    function setEarlyOtMode(mode) {
+      earlyOtMode = mode;
+      const otBtn = document.getElementById('modeOtBtn');
+      const earlyBtn = document.getElementById('modeEarlyBtn');
+      if (mode === 'ot') {
+        otBtn.className = 'bg-indigo-600 text-white text-xs font-semibold px-3 py-1 rounded-lg';
+        earlyBtn.className = 'bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1 rounded-lg';
+      } else {
+        earlyBtn.className = 'bg-indigo-600 text-white text-xs font-semibold px-3 py-1 rounded-lg';
+        otBtn.className = 'bg-white dark:bg-slate-900 border border-indigo-300 dark:border-indigo-700 text-indigo-900 dark:text-indigo-200 text-xs font-semibold px-3 py-1 rounded-lg';
+      }
+    }
+
+    function getOrCreateBannerLog() {
+      const jobId = document.getElementById('bannerJobSelect').value || getActiveJob().id;
+      const job = appData.jobs.find(j => j.id === jobId) || getActiveJob();
+      const date = document.getElementById('bannerDate').value;
+      if (!date) return null;
+
+      let entry = job.logs.find(l => l.date === date);
+      if (!entry) {
+        const st = job.shiftTypes[0];
+        if (!st) { alert(`Add at least one Shift Type for "${job.name}" first.`); return null; }
+        entry = {
+          date, label: st.name, color: st.color, type: 'shift',
+          baseStart: st.startTime, baseEnd: st.endTime,
+          startTime: st.startTime, endTime: st.endTime,
+          lateMinutes: 0, endAdjustMinutes: 0,
+          hours: 0, earning: 0, note: 'On time ✓'
+        };
+        recalcEntry(entry, job.hourlyRate);
+        job.logs.push(entry);
+        job.logs.sort((a, b) => a.date.localeCompare(b.date));
+      } else {
+        if (!entry.baseStart) entry.baseStart = entry.startTime;
+        if (!entry.baseEnd) entry.baseEnd = entry.endTime;
+        if (typeof entry.lateMinutes === 'undefined') entry.lateMinutes = 0;
+        if (typeof entry.endAdjustMinutes === 'undefined') entry.endAdjustMinutes = 0;
+      }
+      return { job, entry };
+    }
+
+    function applyWorkCheck(type) {
+      closeBannerPanels();
+      const res = getOrCreateBannerLog();
+      if (!res) return;
+      const { job, entry } = res;
+      if (type === 'ontime') {
+        entry.lateMinutes = 0;
+        entry.endAdjustMinutes = 0;
+        recalcEntry(entry, job.hourlyRate);
+        saveData(); renderAll();
+        showBannerFeedback(`Reset to On time for ${job.name} (${entry.date}): ${formatTime12(entry.startTime)} – ${formatTime12(entry.endTime)}.`);
+      }
+    }
+
+    function applyLate(minutes) {
+      const res = getOrCreateBannerLog();
+      if (!res) return;
+      const { job, entry } = res;
+      entry.lateMinutes = minutes;
+      recalcEntry(entry, job.hourlyRate);
+      saveData(); closeBannerPanels(); renderAll();
+      showBannerFeedback(`Updated ${job.name} (${entry.date}): ${formatTime12(entry.startTime)} – ${formatTime12(entry.endTime)} (${entry.note}).`);
+    }
+    function applyManualLate() {
+      const m = parseInt(document.getElementById('manualLateInput').value);
+      if (isNaN(m) || m <= 0) return alert('Enter valid late minutes.');
+      document.getElementById('manualLateInput').value = '';
+      applyLate(m);
+    }
+    function clearLate() {
+      const res = getOrCreateBannerLog();
+      if (!res) return;
+      res.entry.lateMinutes = 0;
+      recalcEntry(res.entry, res.job.hourlyRate);
+      saveData(); closeBannerPanels(); renderAll();
+    }
+
+    function applyEarlyOt(minutes) {
+      const res = getOrCreateBannerLog();
+      if (!res) return;
+      const { job, entry } = res;
+      entry.endAdjustMinutes = earlyOtMode === 'ot' ? minutes : -minutes;
+      recalcEntry(entry, job.hourlyRate);
+      saveData(); closeBannerPanels(); renderAll();
+      showBannerFeedback(`Updated ${job.name} (${entry.date}): ${formatTime12(entry.startTime)} – ${formatTime12(entry.endTime)} (${entry.note}).`);
+    }
+    function applyManualEarlyOt() {
+      const m = parseInt(document.getElementById('manualEarlyOtInput').value);
+      if (isNaN(m) || m <= 0) return alert('Enter valid minutes.');
+      document.getElementById('manualEarlyOtInput').value = '';
+      applyEarlyOt(m);
+    }
+    function clearEndAdjust() {
+      const res = getOrCreateBannerLog();
+      if (!res) return;
+      res.entry.endAdjustMinutes = 0;
+      recalcEntry(res.entry, res.job.hourlyRate);
+      saveData(); closeBannerPanels(); renderAll();
+    }
+
+    // ---- Fast Paint Mode ----
+    function onPaintToggle() { if (!document.getElementById('paintModeToggle').checked) clearPaintMode(); }
+    function clearPaintMode() { activeBrush = null; document.getElementById('paintModeToggle').checked = false; renderAll(); }
+    function handleShiftButtonClick(shiftId) {
+      const shift = getActiveJob().shiftTypes.find(s => s.id === shiftId);
+      if (!shift) return;
+      if (document.getElementById('paintModeToggle').checked) {
+        activeBrush = { kind: 'shift', shiftId, label: `${shift.name} (${formatTimeCompact(shift.startTime)})` };
+        renderAll();
+      } else logByShiftType(shiftId, document.getElementById('logDate').value);
+    }
+    function handleSpecialClick(kind) {
+      if (document.getElementById('paintModeToggle').checked) {
+        activeBrush = { kind, label: kind === 'holiday' ? 'Holiday (Paid)' : 'Day Off (Unpaid)' };
+        renderAll();
+      } else logSpecial(kind, document.getElementById('logDate').value);
+    }
+
+    // ---- Jobs ----
+    function toggleNewJobForm() { document.getElementById('newJobForm').classList.toggle('hidden'); }
+    function addJob() {
+      const name = document.getElementById('newJobName').value.trim();
+      const rate = parseFloat(document.getElementById('newJobRate').value) || 12.50;
+      if (!name) return alert('Please enter a job name.');
+      const newId = 'job-' + Date.now();
+      appData.jobs.push({
+        id: newId, name, hourlyRate: rate,
+        periodStart: firstOfMonth, periodEnd: lastOfMonth, payDate: defaultPayDate,
+        holidayAllowance: 28, taxEnabled: false, taxRate: 20, fixedDeduction: 0,
+        shiftTypes: [{ id: 'st-' + Date.now(), name: 'Standard', startTime: '09:00', endTime: '17:00', color: '#6366f1' }],
+        logs: []
+      });
+      appData.activeJobId = newId; activeBrush = null;
+      document.getElementById('newJobName').value = '';
+      document.getElementById('newJobRate').value = '';
+      document.getElementById('newJobForm').classList.add('hidden');
+      saveData(); renderAll();
+    }
+    function selectJob(jobId) {
+      appData.activeJobId = jobId; activeBrush = null;
+      document.getElementById('paintModeToggle').checked = false;
+      saveData(); renderAll();
+    }
+    function jumpToJobDate(jobId, dateStr) {
+      appData.activeJobId = jobId;
+      document.getElementById('logDate').value = dateStr;
+      document.getElementById('bannerDate').value = dateStr;
+      saveData(); renderAll();
+    }
+    function deleteCurrentJob() {
+      if (isAllView() || appData.jobs.length <= 1) return alert('You need at least one job.');
+      const job = getActiveJob();
+      if (!confirm(`Delete "${job.name}" and all its shifts?`)) return;
+      appData.jobs = appData.jobs.filter(j => j.id !== job.id);
+      appData.activeJobId = appData.jobs[0].id;
+      saveData(); renderAll();
+    }
+    function saveJobSettings() {
+      if (isAllView()) return;
+      const job = getActiveJob();
+      job.name = document.getElementById('jobNameInput').value.trim() || job.name;
+      job.hourlyRate = parseFloat(document.getElementById('hourlyRate').value) || 0;
+      job.holidayAllowance = parseInt(document.getElementById('holidayAllowance').value) || 0;
+      job.periodStart = document.getElementById('periodStart').value;
+      job.periodEnd = document.getElementById('periodEnd').value;
+      job.payDate = document.getElementById('payDate').value;
+      job.taxEnabled = document.getElementById('taxEnabled').checked;
+      job.taxRate = parseFloat(document.getElementById('taxRate').value) || 0;
+      job.fixedDeduction = parseFloat(document.getElementById('fixedDeduction').value) || 0;
+      saveData(); renderAll();
+    }
+
+    // ---- Shift Types ----
+    function addShiftType() {
+      if (isAllView()) return;
+      const job = getActiveJob();
+      const name = document.getElementById('newShiftName').value.trim();
+      const startTime = document.getElementById('newShiftStart').value;
+      const endTime = document.getElementById('newShiftEnd').value;
+      const color = document.getElementById('newShiftColor').value || '#6366f1';
+      if (!name || !startTime || !endTime) return alert('Enter a shift name, start time, and end time.');
+      job.shiftTypes.push({ id: 'st-' + Date.now(), name, startTime, endTime, color });
+      document.getElementById('newShiftName').value = '';
+      saveData(); renderAll();
+    }
+    function deleteShiftType(shiftId) {
+      const job = getActiveJob();
+      job.shiftTypes = job.shiftTypes.filter(s => s.id !== shiftId);
+      if (activeBrush && activeBrush.shiftId === shiftId) activeBrush = null;
+      saveData(); renderAll();
+    }
+
+    // ---- Logging ----
+    function logByShiftType(shiftId, date) {
+      const job = getActiveJob();
+      const shift = job.shiftTypes.find(s => s.id === shiftId);
+      if (!date || !shift) return;
+      const entry = {
+        date, label: shift.name, color: shift.color, type: 'shift',
+        baseStart: shift.startTime, baseEnd: shift.endTime,
+        startTime: shift.startTime, endTime: shift.endTime,
+        lateMinutes: 0, endAdjustMinutes: 0, hours: 0, earning: 0, note: 'On time ✓'
+      };
+      recalcEntry(entry, job.hourlyRate);
+      job.logs = job.logs.filter(item => item.date !== date);
+      job.logs.push(entry);
+      job.logs.sort((a, b) => a.date.localeCompare(b.date));
+      saveData(); renderAll();
+    }
+    function logSpecial(kind, date) {
+      const job = getActiveJob();
+      if (!date) return;
+      const defaultShift = job.shiftTypes[0];
+      const baseHours = defaultShift ? calcDurationHours(defaultShift.startTime, defaultShift.endTime) : 8;
+      const hours = kind === 'holiday' ? baseHours : 0;
+      job.logs = job.logs.filter(item => item.date !== date);
+      job.logs.push({
+        date,
+        label: kind === 'holiday' ? 'Holiday (Paid)' : 'Day Off',
+        color: kind === 'holiday' ? '#f59e0b' : '#fb7185',
+        type: kind, baseStart: '', baseEnd: '', startTime: '', endTime: '',
+        lateMinutes: 0, endAdjustMinutes: 0, hours, earning: hours * job.hourlyRate,
+        note: kind === 'holiday' ? 'Paid holiday' : 'Unpaid day off'
+      });
+      job.logs.sort((a, b) => a.date.localeCompare(b.date));
+      saveData(); renderAll();
+    }
+    function deleteLog(jobId, date) {
+      const job = appData.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      job.logs = job.logs.filter(item => item.date !== date);
+      saveData(); renderAll();
+    }
+    function clearJobLogs() {
+      if (isAllView()) return;
+      const job = getActiveJob();
+      if (confirm(`Clear all logged shifts for "${job.name}"?`)) { job.logs = []; saveData(); renderAll(); }
+    }
+
+    // ---- Calendar & Selected Day Details ----
+    function formatDate(y, m, d) { return `${y}-${String(m + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`; }
+    function changeMonth(offset) {
+      viewMonth += offset;
+      if (viewMonth < 0) { viewMonth = 11; viewYear--; }
+      if (viewMonth > 11) { viewMonth = 0; viewYear++; }
+      renderCalendar();
+    }
+    function selectCalendarDate(dateStr) {
+      document.getElementById('logDate').value = dateStr;
+      document.getElementById('bannerDate').value = dateStr;
+      if (!isAllView() && activeBrush) {
+        if (activeBrush.kind === 'shift') logByShiftType(activeBrush.shiftId, dateStr);
+        else logSpecial(activeBrush.kind, dateStr);
+        return;
+      }
+      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails();
+    }
+
+    function renderSelectedDayDetails() {
+      const card = document.getElementById('selectedDayDetailsCard');
+      if (!isAllView()) { card.classList.add('hidden'); return; }
+      card.classList.remove('hidden');
+
+      const dateStr = document.getElementById('logDate').value;
+      document.getElementById('detailsDateTitle').textContent = dateStr;
+
+      const dayShifts = [];
+      appData.jobs.forEach(j => {
+        const entry = j.logs.find(l => l.date === dateStr);
+        if (entry) dayShifts.push({ ...entry, jobId: j.id, jobName: j.name });
+      });
+
+      const listEl = document.getElementById('detailsShiftsList');
+      const totalEl = document.getElementById('detailsDailyTotal');
+
+      if (dayShifts.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400 py-2">No shifts logged on this date.</p>`;
+        totalEl.innerHTML = '';
+        return;
+      }
+
+      listEl.innerHTML = dayShifts.map(s => `
+        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2">
+          <div class="space-y-0.5">
+            <div class="flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span>
+              <span class="text-xs font-bold text-slate-800 dark:text-slate-100">${s.jobName} — ${s.label}</span>
+            </div>
+            <p class="text-[11px] text-slate-500 dark:text-slate-400">
+              ${s.startTime ? `${formatTime12(s.startTime)} – ${formatTime12(s.endTime)}` : s.note}
+              ${s.note && s.startTime ? ` • ${s.note}` : ''}
+            </p>
+            <p class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">${fmtHours(s.hours)} • ${fmtWages(s.earning)}</p>
+          </div>
+          <button onclick="jumpToJobDate('${s.jobId}', '${dateStr}')" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline px-2 py-1">Edit</button>
+        </div>
+      `).join('');
+
+      const sumHrs = dayShifts.reduce((a, s) => a + s.hours, 0);
+      const sumPay = dayShifts.reduce((a, s) => a + s.earning, 0);
+      totalEl.innerHTML = `<span>Daily Total (${dayShifts.length} job${dayShifts.length > 1 ? 's' : ''}):</span><span>${fmtHours(sumHrs)} • ${fmtWages(sumPay)}</span>`;
+    }
+
+    function renderCalendar() {
+      const allMode = isAllView();
+      const monthNames = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      document.getElementById('calendarMonthLabel').textContent = `${monthNames[viewMonth]} ${viewYear}`;
+
+      const banner = document.getElementById('paintBanner');
+      if (!allMode && activeBrush) {
+        banner.classList.remove('hidden');
+        document.getElementById('paintShiftName').textContent = activeBrush.label;
+      } else banner.classList.add('hidden');
+
+      const firstDay = new Date(viewYear, viewMonth, 1).getDay();
+      const startOffset = (firstDay + 6) % 7;
+      const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+      const selectedDate = document.getElementById('logDate').value;
+
+      let html = '';
+      for (let i = 0; i < startOffset; i++) html += `<div class="h-11"></div>`;
+
+      for (let day = 1; day <= daysInMonth; day++) {
+        const dateStr = formatDate(viewYear, viewMonth, day);
+        let style = '';
+        let baseClass = 'bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200';
+        let subLabel = '';
+        let titleAttr = '';
+
+        if (allMode) {
+          const dayEntries = [];
+          appData.jobs.forEach(j => {
+            const match = j.logs.find(l => l.date === dateStr);
+            if (match) dayEntries.push({ ...match, jobName: j.name });
+          });
+
+          if (dayEntries.length === 1) {
+            const e = dayEntries[0];
+            style = `style="background-color:${e.color}; color:#fff;"`;
+            baseClass = 'font-semibold';
+            subLabel = e.startTime ? formatTimeCompact(e.startTime) : '';
+            titleAttr = `${e.jobName}: ${e.label}`;
+          } else if (dayEntries.length >= 2) {
+            const stops = dayEntries.map((e, i) => {
+              const p1 = Math.round((i / dayEntries.length) * 100);
+              const p2 = Math.round(((i + 1) / dayEntries.length) * 100);
+              return `${e.color} ${p1}%, ${e.color} ${p2}%`;
+            }).join(', ');
+            style = `style="background:linear-gradient(135deg, ${stops}); color:#fff;"`;
+            baseClass = 'font-semibold';
+            subLabel = `${dayEntries.length} jobs`;
+            titleAttr = dayEntries.map(e => `${e.jobName}: ${e.label}`).join(' | ');
+          }
+        } else {
+          const entry = getActiveJob().logs.find(item => item.date === dateStr);
+          if (entry) {
+            style = `style="background-color:${entry.color}; color:#fff;"`;
+            baseClass = 'font-semibold';
+            subLabel = entry.startTime ? formatTimeCompact(entry.startTime) : (entry.type === 'holiday' ? 'Hol' : 'Off');
+            titleAttr = entry.startTime ? `${entry.label}: ${formatTime12(entry.startTime)}–${formatTime12(entry.endTime)} (${entry.note})` : entry.label;
+          }
+        }
+
+        const ringClass = dateStr === selectedDate ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-1 dark:ring-offset-slate-900' : '';
+        html += `
+          <button ${style} title="${titleAttr}" onclick="selectCalendarDate('${dateStr}')" class="h-11 rounded-lg transition flex flex-col items-center justify-center leading-tight ${baseClass} ${ringClass}">
+            <span class="text-xs">${day}</span>
+            ${subLabel ? `<span class="text-[9px] opacity-95">${subLabel}</span>` : ''}
+          </button>`;
+      }
+      document.getElementById('calendarGrid').innerHTML = html;
+
+      if (allMode) {
+        const items = [];
+        appData.jobs.forEach(j => j.shiftTypes.forEach(s => {
+          items.push(`<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span> ${j.name}: ${s.name}</span>`);
+        }));
+        items.push(`<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Holiday</span>`);
+        items.push(`<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Day Off</span>`);
+        document.getElementById('calendarLegend').innerHTML = items.join('');
+      } else {
+        const job = getActiveJob();
+        const items = job.shiftTypes.map(s =>
+          `<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background:${s.color}"></span> ${s.name} (${formatTimeCompact(s.startTime)}–${formatTimeCompact(s.endTime)})</span>`
+        );
+        items.push(`<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> Holiday</span>`);
+        items.push(`<span class="flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full bg-rose-400"></span> Day Off</span>`);
+        document.getElementById('calendarLegend').innerHTML = items.join('');
+      }
+    }
+
+    // ---- Main Render ----
+    function renderAll() {
+      applyTheme();
+      const allMode = isAllView();
+      const chartTextColor = appData.darkMode ? '#cbd5e1' : '#475569';
+      const gridColor = appData.darkMode ? '#1e293b' : '#e2e8f0';
+
+      document.getElementById('masterEyeIcon').innerHTML = allHidden() ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      document.getElementById('masterEyeLabel').textContent = allHidden() ? 'Show Balance' : 'Hide Balance';
+      document.getElementById('eyeWagesBtn').innerHTML = appData.privacy.wages ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      document.getElementById('eyeShiftsBtn').innerHTML = appData.privacy.shifts ? EYE_OFF_SVG : EYE_OPEN_SVG;
+      document.getElementById('eyeRateBtn').innerHTML = appData.privacy.rate ? EYE_OFF_SVG : EYE_OPEN_SVG;
+
+      renderBannerStatus();
+
+      const allTab = `<button onclick="selectJob('ALL')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${allMode ? 'bg-emerald-600 text-white' : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300'}">All Jobs (Total)</button>`;
+      const jobTabsHtml = appData.jobs.map(j => `
+        <button onclick="selectJob('${j.id}')" class="px-3.5 py-1.5 rounded-xl text-xs font-medium transition ${!allMode && j.id === getActiveJob().id ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200'}">
+          ${j.name} (${fmtRate(j.hourlyRate)})
+        </button>`).join('');
+      document.getElementById('jobTabs').innerHTML = allTab + jobTabsHtml;
+
+      document.getElementById('checkInSection').classList.toggle('hidden', allMode);
+      document.getElementById('shiftTypesSection').classList.toggle('hidden', allMode);
+      document.getElementById('jobSetupSection').classList.toggle('hidden', allMode);
+      document.getElementById('clearLogsBtn').classList.toggle('hidden', allMode);
+      document.getElementById('jobColHeader').classList.toggle('hidden', !allMode);
+
+      let displayLogs = [];
+      let totalGross = 0, totalNet = 0, totalHours = 0, totalShifts = 0, totalHolidaysUsed = 0, totalHolidayAllowance = 0;
+
+      if (allMode) {
+        appData.jobs.forEach(j => {
+          totalHolidayAllowance += j.holidayAllowance;
+          const pLogs = j.logs.filter(item => item.date >= j.periodStart && item.date <= j.periodEnd);
+          const jGross = pLogs.reduce((s, l) => s + l.earning, 0);
+          const jTax = j.taxEnabled ? (jGross * ((j.taxRate || 0) / 100)) + (j.fixedDeduction || 0) : 0;
+          totalGross += jGross;
+          totalNet += Math.max(0, jGross - jTax);
+          totalHours += pLogs.reduce((s, l) => s + l.hours, 0);
+          totalShifts += pLogs.filter(l => l.type !== 'off').length;
+          totalHolidaysUsed += j.logs.filter(l => l.type === 'holiday').length;
+          j.logs.forEach(l => displayLogs.push({ ...l, jobId: j.id, jobName: j.name }));
+        });
+        displayLogs.sort((a, b) => a.date.localeCompare(b.date));
+
+        document.getElementById('earnedCardLabel').textContent = 'Total Wages (All Jobs)';
+        document.getElementById('totalEarnedCard').textContent = fmtWages(totalGross);
+        document.getElementById('takeHomeSubtext').textContent = `Est. take-home: ${fmtWages(totalNet)}`;
+        document.getElementById('totalHoursCard').textContent = fmtHours(totalHours);
+        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
+        document.getElementById('rateCardLabel').textContent = 'Avg Pay per Hour';
+        document.getElementById('rateCard').textContent = totalHours > 0 ? fmtRate(totalGross / totalHours) : fmtRate(0);
+        document.getElementById('shiftCountText').textContent = `Across ${appData.jobs.length} jobs`;
+        document.getElementById('holidayCard').textContent = `${totalHolidayAllowance - totalHolidaysUsed} days`;
+        document.getElementById('holidayUsedText').textContent = `${totalHolidaysUsed} days used total`;
+        document.getElementById('paydayDisplay').textContent = 'Varies by job';
+        document.getElementById('countdownDisplay').textContent = '';
+        document.getElementById('barChartTitle').textContent = 'Combined Earnings by Job (£)';
+        document.getElementById('pieChartTitle').textContent = 'Hours Share by Job';
+      } else {
+        const job = getActiveJob();
+        document.getElementById('jobNameInput').value = job.name;
+        document.getElementById('hourlyRate').value = job.hourlyRate;
+        document.getElementById('holidayAllowance').value = job.holidayAllowance;
+        document.getElementById('periodStart').value = job.periodStart;
+        document.getElementById('periodEnd').value = job.periodEnd;
+        document.getElementById('payDate').value = job.payDate;
+        document.getElementById('taxEnabled').checked = !!job.taxEnabled;
+        document.getElementById('taxRate').value = job.taxRate || 0;
+        document.getElementById('fixedDeduction').value = job.fixedDeduction || 0;
+        document.getElementById('shiftJobLabel').textContent = job.name;
+
+        document.getElementById('quickShiftButtons').innerHTML = job.shiftTypes.map(s => {
+          const hrs = calcDurationHours(s.startTime, s.endTime);
+          const isArmed = activeBrush && activeBrush.kind === 'shift' && activeBrush.shiftId === s.id;
+          return `
+            <button onclick="handleShiftButtonClick('${s.id}')" style="background-color:${s.color}" class="text-white text-xs font-medium py-2.5 px-3 rounded-xl hover:opacity-90 transition ${isArmed ? 'ring-2 ring-slate-900 dark:ring-white ring-offset-2' : ''}">
+              ${s.name} • ${formatTime12(s.startTime)} – ${formatTime12(s.endTime)} (${hrs}h) ${isArmed ? '✓' : ''}
+            </button>`;
+        }).join('');
+
+        document.getElementById('shiftTypeList').innerHTML = job.shiftTypes.map(s => {
+          const hrs = calcDurationHours(s.startTime, s.endTime);
+          return `
+            <div class="flex items-center justify-between bg-slate-50 dark:bg-slate-800 px-3 py-2 rounded-xl text-xs">
+              <span class="flex items-center gap-2 font-medium">
+                <span class="w-3 h-3 rounded-full" style="background:${s.color}"></span>
+                ${s.name}: ${formatTime12(s.startTime)}–${formatTime12(s.endTime)} (${hrs}h)
+              </span>
+              <button onclick="deleteShiftType('${s.id}')" class="text-rose-500 hover:underline">Remove</button>
+            </div>`;
+        }).join('');
+
+        const periodLogs = job.logs.filter(item => item.date >= job.periodStart && item.date <= job.periodEnd);
+        totalGross = periodLogs.reduce((sum, item) => sum + item.earning, 0);
+        const taxAmount = job.taxEnabled ? (totalGross * ((job.taxRate || 0) / 100)) + (job.fixedDeduction || 0) : 0;
+        totalNet = Math.max(0, totalGross - taxAmount);
+        totalHours = periodLogs.reduce((sum, item) => sum + item.hours, 0);
+        totalShifts = periodLogs.filter(item => item.type !== 'off').length;
+        totalHolidaysUsed = job.logs.filter(item => item.type === 'holiday').length;
+        displayLogs = job.logs.map(l => ({ ...l, jobId: job.id, jobName: job.name }));
+
+        document.getElementById('taxGrossVal').textContent = fmtWages(totalGross);
+        document.getElementById('taxDeductVal').textContent = appData.privacy.wages ? '-£••••' : `-£${taxAmount.toFixed(2)}`;
+        document.getElementById('taxNetVal').textContent = fmtWages(totalNet);
+
+        document.getElementById('earnedCardLabel').textContent = 'Total Wages';
+        document.getElementById('totalEarnedCard').textContent = fmtWages(totalGross);
+        document.getElementById('takeHomeSubtext').textContent = job.taxEnabled ? `Est. take-home: ${fmtWages(totalNet)}` : `${job.periodStart} to ${job.periodEnd}`;
+        document.getElementById('totalHoursCard').textContent = fmtHours(totalHours);
+        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
+        document.getElementById('rateCardLabel').textContent = 'Pay per Hour';
+        document.getElementById('rateCard').textContent = fmtRate(job.hourlyRate);
+        document.getElementById('shiftCountText').textContent = `${job.shiftTypes.length} shift types saved`;
+        document.getElementById('holidayCard').textContent = `${job.holidayAllowance - totalHolidaysUsed} days`;
+        document.getElementById('holidayUsedText').textContent = `${totalHolidaysUsed} days used`;
+
+        document.getElementById('paydayDisplay').textContent = job.payDate || 'Not set';
+        if (job.payDate) {
+          const diffDays = Math.ceil((new Date(job.payDate) - new Date()) / (1000 * 60 * 60 * 24));
+          document.getElementById('countdownDisplay').textContent = diffDays >= 0 ? `(${diffDays} days left)` : `(Passed)`;
+        }
+        document.getElementById('barChartTitle').textContent = 'Daily Earnings (£)';
+        document.getElementById('pieChartTitle').textContent = 'Shift Breakdown';
+      }
+
+      document.getElementById('logTableBody').innerHTML = displayLogs.length === 0
+        ? `<tr><td colspan="8" class="py-6 text-center text-slate-400">No shifts logged yet. Click a date on the calendar and add a shift!</td></tr>`
+        : displayLogs.map(item => `
+            <tr>
+              <td class="py-2.5 font-medium">${item.date}</td>
+              ${allMode ? `<td class="py-2.5 text-xs font-semibold">${item.jobName}</td>` : ''}
+              <td class="py-2.5"><span class="inline-flex items-center text-xs font-medium px-2 py-0.5 rounded-lg text-white" style="background:${item.color}">${item.label}</span></td>
+              <td class="py-2.5 text-xs text-slate-500 dark:text-slate-400">${item.startTime ? `${formatTime12(item.startTime)} – ${formatTime12(item.endTime)}` : '—'}</td>
+              <td class="py-2.5">${fmtHours(item.hours)}</td>
+              <td class="py-2.5 font-semibold text-emerald-600 dark:text-emerald-400">${fmtWages(item.earning)}</td>
+              <td class="py-2.5 text-xs text-slate-500 dark:text-slate-400">${item.note}</td>
+              <td class="py-2.5 text-right"><button onclick="deleteLog('${item.jobId}', '${item.date}')" class="text-xs text-rose-500 hover:underline">Delete</button></td>
+            </tr>`).join('');
+
+      renderCalendar();
+      renderSelectedDayDetails();
+
+      const barCtx = document.getElementById('earningsChart').getContext('2d');
+      if (barChartInstance) barChartInstance.destroy();
+      const pieCtx = document.getElementById('statusPieChart').getContext('2d');
+      if (pieChartInstance) pieChartInstance.destroy();
+
+      if (allMode) {
+        const jobPalette = ['#4f46e5', '#10b981', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6'];
+        const jobTotals = appData.jobs.map((j, idx) => {
+          const pLogs = j.logs.filter(l => l.date >= j.periodStart && l.date <= j.periodEnd);
+          return { name: j.name, earned: pLogs.reduce((s, l) => s + l.earning, 0), hours: pLogs.reduce((s, l) => s + l.hours, 0), color: jobPalette[idx % jobPalette.length] };
+        });
+        barChartInstance = new Chart(barCtx, {
+          type: 'bar',
+          data: { labels: jobTotals.map(t => t.name), datasets: [{ label: 'Earnings (£)', data: appData.privacy.wages ? jobTotals.map(() => 0) : jobTotals.map(t => t.earned), backgroundColor: jobTotals.map(t => t.color), borderRadius: 8 }] },
+          options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: chartTextColor }, grid: { color: gridColor } }, y: { beginAtZero: true, ticks: { color: chartTextColor }, grid: { color: gridColor } } }, plugins: { legend: { labels: { color: chartTextColor } } } }
+        });
+        const hasHours = jobTotals.some(t => t.hours > 0);
+        pieChartInstance = new Chart(pieCtx, {
+          type: 'doughnut',
+          data: { labels: hasHours ? jobTotals.map(t => t.name) : ['No data'], datasets: [{ data: hasHours && !appData.privacy.shifts ? jobTotals.map(t => t.hours) : [1], backgroundColor: hasHours && !appData.privacy.shifts ? jobTotals.map(t => t.color) : [gridColor], borderWidth: 0 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: chartTextColor, boxWidth: 10, font: { size: 11 } } } } }
+        });
+      } else {
+        const job = getActiveJob();
+        const periodLogs = job.logs.filter(item => item.date >= job.periodStart && item.date <= job.periodEnd);
+        barChartInstance = new Chart(barCtx, {
+          type: 'bar',
+          data: { labels: periodLogs.map(i => i.date), datasets: [{ label: 'Daily Earnings (£)', data: appData.privacy.wages ? periodLogs.map(() => 0) : periodLogs.map(i => i.earning), backgroundColor: periodLogs.map(i => i.color), borderRadius: 8 }] },
+          options: { responsive: true, maintainAspectRatio: false, scales: { x: { ticks: { color: chartTextColor }, grid: { color: gridColor } }, y: { beginAtZero: true, ticks: { color: chartTextColor }, grid: { color: gridColor } } }, plugins: { legend: { labels: { color: chartTextColor } } } }
+        });
+        const breakdown = {};
+        periodLogs.forEach(item => { if (!breakdown[item.label]) breakdown[item.label] = { count: 0, color: item.color }; breakdown[item.label].count++; });
+        const labels = Object.keys(breakdown);
+        pieChartInstance = new Chart(pieCtx, {
+          type: 'doughnut',
+          data: { labels: labels.length ? labels : ['No data'], datasets: [{ data: labels.length ? labels.map(l => breakdown[l].count) : [1], backgroundColor: labels.length ? labels.map(l => breakdown[l].color) : [gridColor], borderWidth: 0 }] },
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: chartTextColor, boxWidth: 10, font: { size: 11 } } } } }
+        });
+      }
+    }
+
+    renderAll();
+  </script>
+</body>
+</html>
