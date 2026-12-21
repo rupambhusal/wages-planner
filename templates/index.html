@@ -483,7 +483,11 @@
     document.getElementById('bannerDate').value = todayStr;
 
     function saveData() {
-      localStorage.setItem('wages_planner_v3', JSON.stringify(appData));
+      fetch('/api/data', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(appData)
+      }).catch(err => console.error('Failed to save to database:', err));
     }
 
     // ---- Theme (Light / Dark Mode) ----
@@ -1128,7 +1132,22 @@
       }
     }
 
-    renderAll();
+    async function loadFromDatabase() {
+      try {
+        const res = await fetch('/api/data');
+        const saved = await res.json();
+        if (saved && saved.jobs) {
+          appData = saved;
+          if (!appData.privacy) appData.privacy = { wages: false, shifts: false, rate: false };
+          if (typeof appData.darkMode === 'undefined') appData.darkMode = false;
+        }
+      } catch (err) {
+        console.error('Could not load from database:', err);
+      }
+      renderAll();
+    }
+
+    loadFromDatabase();
   </script>
 </body>
 </html>
