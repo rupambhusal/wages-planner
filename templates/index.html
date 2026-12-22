@@ -397,6 +397,17 @@
                 <input id="periodEnd" type="date" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
               </div>
             </div>
+
+            <div class="flex gap-2">
+              <button type="button" onclick="setPayPeriodQuick('month')"
+                class="flex-1 bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium py-1.5 rounded-lg transition">
+                This Month
+              </button>
+              <button type="button" onclick="setPayPeriodQuick('year')"
+                class="flex-1 bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-xs font-medium py-1.5 rounded-lg transition">
+                Set 1 Year
+              </button>
+            </div>
             <div>
               <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Payday Date</label>
               <input id="payDate" type="date" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800" />
@@ -820,6 +831,28 @@
       appData.activeJobId = appData.jobs[0].id;
       saveData(); renderAll();
     }
+
+    function setPayPeriodQuick(range) {
+      if (isAllView()) return;
+      const startInput = document.getElementById('periodStart');
+      const endInput = document.getElementById('periodEnd');
+
+      if (range === 'month') {
+        const d = new Date();
+        startInput.value = new Date(d.getFullYear(), d.getMonth(), 1).toISOString().split('T')[0];
+        endInput.value = new Date(d.getFullYear(), d.getMonth() + 1, 0).toISOString().split('T')[0];
+      } else if (range === 'year') {
+        const startVal = startInput.value || todayStr;
+        const startDate = new Date(startVal + 'T00:00:00');
+        const endDate = new Date(startDate);
+        endDate.setFullYear(endDate.getFullYear() + 1);
+        endDate.setDate(endDate.getDate() - 1);
+        startInput.value = startVal;
+        endInput.value = endDate.toISOString().split('T')[0];
+      }
+      saveJobSettings();
+    }
+
     function saveJobSettings() {
       if (isAllView()) return;
       const job = getActiveJob();
