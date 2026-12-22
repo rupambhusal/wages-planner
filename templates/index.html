@@ -14,7 +14,79 @@
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
-<body class="bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200">
+<body class="pt-16 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200">
+
+  <!-- Fixed Top Bar -->
+<header class="fixed top-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-700 px-3 flex items-center justify-between shadow-sm">
+  <!-- Left: Menu Button -->
+  <button onclick="toggleSideMenu()"
+    class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-white px-3 py-1.5 rounded-lg text-sm font-medium flex items-center gap-1.5">
+    <span class="text-base leading-none">☰</span>
+    <span class="hidden sm:inline">Menu</span>
+  </button>
+
+  <!-- Center: Title -->
+  <h1 id="topBarTitle" class="text-sm sm:text-base font-bold text-slate-800 dark:text-white truncate px-2">
+    Wages Planner
+  </h1>
+
+  <!-- Right: Job Switcher / Add Job Dropdown -->
+  <div class="relative">
+    <button onclick="toggleJobMenu()" id="jobSwitcherBtn"
+      class="bg-sky-600 hover:bg-sky-700 text-white px-2.5 py-1.5 rounded-lg text-xs sm:text-sm font-medium flex items-center gap-1 max-w-[140px]">
+      <span class="truncate" id="jobSwitcherLabel">💼 Job</span>
+      <span class="text-[10px]">▾</span>
+    </button>
+
+    <div id="jobSwitcherMenu"
+      class="hidden absolute right-0 mt-2 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl py-1.5 z-50">
+      <div id="jobSwitcherList" class="flex flex-col"></div>
+      <div class="border-t border-slate-200 dark:border-slate-700 my-1"></div>
+      <button onclick="openSection('jobsetup'); toggleJobMenu();"
+        class="w-full text-left px-3 py-2 text-xs font-semibold text-sky-600 dark:text-sky-400 hover:bg-slate-100 dark:hover:bg-slate-800">
+        + Add / Manage Job
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Dark Overlay (closes side menu) -->
+<div id="sideMenuOverlay" onclick="toggleSideMenu()"
+  class="hidden fixed inset-0 bg-black/50 backdrop-blur-sm z-40"></div>
+
+<!-- Slide-Out Side Menu (6 Separate Options) -->
+<aside id="sideMenu"
+  class="fixed top-0 left-0 h-full w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-700 z-50 transform -translate-x-full transition-transform duration-200 p-4 flex flex-col gap-1.5 shadow-2xl">
+  <div class="flex items-center justify-between mb-3 pb-3 border-b border-slate-200 dark:border-slate-700">
+    <h2 class="text-lg font-bold text-slate-800 dark:text-white">Wages Planner</h2>
+    <button onclick="toggleSideMenu()" class="text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white text-xl leading-none">✕</button>
+  </div>
+
+  <button onclick="openSection('home')" id="menuBtn-home"
+    class="text-left px-3 py-2.5 rounded-lg text-sm font-medium bg-sky-500/15 text-sky-600 dark:text-sky-400">
+    🏠 Home
+  </button>
+  <button onclick="openSection('calendar')" id="menuBtn-calendar"
+    class="text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+    📅 Calendar & Add Shift
+  </button>
+  <button onclick="openSection('log')" id="menuBtn-log"
+    class="text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+    📋 Shift & Holiday Log
+  </button>
+  <button onclick="openSection('shifttypes')" id="menuBtn-shifttypes"
+    class="text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+    🏷️ Shift Types
+  </button>
+  <button onclick="openSection('jobsetup')" id="menuBtn-jobsetup"
+    class="text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+    💼 Job Setup
+  </button>
+  <button onclick="openSection('backup')" id="menuBtn-backup"
+    class="text-left px-3 py-2.5 rounded-lg text-sm font-medium text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800">
+    💾 Backup & Export
+  </button>
+</aside>
 
   <div class="max-w-7xl mx-auto p-4 md:p-8 space-y-6">
 
@@ -69,8 +141,8 @@
     </header>
 
     <!-- Backup & Export Controls -->
-<div class="flex flex-wrap items-center gap-2 mt-3">
-  <button type="button" onclick="exportBackupJSON()"
+<!-- Backup & Export Controls -->
+<div data-section="backup" class="flex flex-wrap items-center gap-2 mt-3">  <button type="button" onclick="exportBackupJSON()"
     class="px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 transition">
     Export Backup (JSON)
   </button>
@@ -88,8 +160,8 @@
 </div>
 
     <!-- Top Daily Check-In Banner: "How was the work?" -->
-    <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60 space-y-3">
-      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+     <section data-section="home" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60 space-y-3">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
         <div>
           <h2 class="text-base font-bold text-slate-900 dark:text-white">How was the work?</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400">Adjusts <span id="bannerTargetLabel" class="font-semibold text-indigo-600 dark:text-indigo-400"></span>. You can apply <b>Late</b> and <b>Overtime</b> together on the same shift.</p>
@@ -155,7 +227,7 @@
     </section>
 
     <!-- Summary KPI Cards (With Individual Eye Icons) -->
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <section data-section="home" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
         <div class="flex items-center justify-between">
           <p class="text-xs font-medium uppercase tracking-wide text-slate-400" id="earnedCardLabel">Total Wages</p>
@@ -197,7 +269,7 @@
       <div class="lg:col-span-4 space-y-6">
 
         <!-- Interactive Monthly Calendar -->
-        <section class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <section data-section="calendar" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
           <div class="flex items-center justify-between mb-2">
             <button onclick="changeMonth(-1)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium">&lt;</button>
             <h2 id="calendarMonthLabel" class="text-sm font-semibold text-slate-900 dark:text-white">Month Year</h2>
@@ -218,17 +290,17 @@
         </section>
 
         <!-- All Jobs: Selected Date Details Card -->
-        <section id="selectedDayDetailsCard" class="hidden bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60 space-y-3">
-          <div class="flex items-center justify-between">
+        <section id="selectedDayDetailsCard" data-section="calendar" class="hidden bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+            <div class="flex items-center justify-between">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">Shifts on <span id="detailsDateTitle" class="text-indigo-600 dark:text-indigo-400"></span></h2>
-          </div>
+            </div>
           <div id="detailsShiftsList" class="space-y-2"></div>
           <div id="detailsDailyTotal" class="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs font-bold text-slate-700 dark:text-slate-200"></div>
         </section>
 
         <!-- Daily Check-In & Fast Paint (Single Job) -->
-        <section id="checkInSection" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900/60">
-          <div class="flex items-center justify-between mb-1">
+        <section id="checkInSection" data-section="calendar" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-indigo-100 dark:border-indigo-900">        
+            <div class="flex items-center justify-between mb-1">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">Add Shift to Calendar</h2>
             <label class="flex items-center gap-1.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400 cursor-pointer">
               <input id="paintModeToggle" type="checkbox" onchange="onPaintToggle()" class="rounded text-indigo-600" />
@@ -253,8 +325,8 @@
         </section>
 
         <!-- Create Shift Types (With Start & End Times) -->
-        <section id="shiftTypesSection" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
-          <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Shift Types</h2>
+          <section id="shiftTypesSection" data-section="shifttypes" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">       
+               <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Shift Types</h2>
           <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Create reusable shifts with start & end times for <span id="shiftJobLabel" class="font-semibold text-indigo-600 dark:text-indigo-400">this job</span>.</p>
 
           <div class="space-y-2 mb-3" id="shiftTypeList"></div>
@@ -297,8 +369,7 @@
         </section>
 
         <!-- Job Pay Setup + Tax Section -->
-        <section id="jobSetupSection" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
-          <div class="flex items-center justify-between mb-3">
+        <section id="jobSetupSection" data-section="jobsetup" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">          <div class="flex items-center justify-between mb-3">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white">Job Pay Setup</h2>
             <button onclick="deleteCurrentJob()" class="text-xs text-rose-500 hover:underline">Delete Job</button>
           </div>
@@ -370,8 +441,8 @@
       <!-- Right Column: Charts & Shift Log -->
       <div class="lg:col-span-8 space-y-6">
 
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <section class="md:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <div data-section="home" class="grid grid-cols-1 md:grid-cols-3 gap-6">      
+            <section class="md:col-span-2 bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
             <h2 class="text-base font-semibold text-slate-900 dark:text-white mb-4" id="barChartTitle">Daily Earnings (£)</h2>
             <div class="h-64">
               <canvas id="earningsChart"></canvas>
@@ -386,9 +457,9 @@
           </section>
         </div>
 
-        <section class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
+        <section data-section="log" class="bg-white dark:bg-slate-900 p-6 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
           <div class="flex items-center justify-between mb-4">
-            <h2 class="text-base font-semibold text-slate-900 dark:text-white" id="logTableTitle">Shift & Holiday Log</h2>
+           <h2 class="text-base font-semibold text-slate-900 dark:text-white" id="logTableTitle">Shift & Holiday Log</h2>
             <button id="clearLogsBtn" onclick="clearJobLogs()" class="text-xs text-rose-600 dark:text-rose-400 hover:underline">Clear This Job's Logs</button>
           </div>
           <div class="overflow-x-auto">
@@ -1266,6 +1337,83 @@
     }
 
     loadFromDatabase();
+const SECTION_TITLES = {
+      home: 'Home',
+      calendar: 'Calendar & Add Shift',
+      log: 'Shift & Holiday Log',
+      shifttypes: 'Shift Types',
+      jobsetup: 'Job Setup',
+      backup: 'Backup & Export'
+    };
+
+    function toggleSideMenu() {
+      const menu = document.getElementById('sideMenu');
+      const overlay = document.getElementById('sideMenuOverlay');
+      const isClosed = menu.classList.contains('-translate-x-full');
+      menu.classList.toggle('-translate-x-full', !isClosed);
+      overlay.classList.toggle('hidden', !isClosed);
+    }
+
+    function toggleJobMenu() {
+      document.getElementById('jobSwitcherMenu').classList.toggle('hidden');
+    }
+
+    function refreshJobSwitcher() {
+      const listEl = document.getElementById('jobSwitcherList');
+      const labelEl = document.getElementById('jobSwitcherLabel');
+      if (!listEl || typeof appData === 'undefined') return;
+
+      const active = appData.activeJobId || 'ALL';
+      if (active === 'ALL') {
+        labelEl.textContent = '💼 All Jobs';
+      } else {
+        const job = appData.jobs.find(j => j.id === active);
+        labelEl.textContent = job ? `💼 ${job.name}` : '💼 Job';
+      }
+
+      let html = `<button onclick="selectJob('ALL'); toggleJobMenu(); refreshJobSwitcher();"
+        class="w-full text-left px-3 py-2 text-xs hover:bg-slate-100 dark:hover:bg-slate-800 ${active === 'ALL' ? 'font-bold text-sky-600 dark:text-sky-400' : 'text-slate-700 dark:text-slate-300'}">
+        All Jobs
+      </button>`;
+
+      html += appData.jobs.map(j => `
+        <button onclick="selectJob('${j.id}'); toggleJobMenu(); refreshJobSwitcher();"
+          class="w-full text-left px-3 py-2 text-xs truncate hover:bg-slate-100 dark:hover:bg-slate-800 ${active === j.id ? 'font-bold text-sky-600 dark:text-sky-400' : 'text-slate-700 dark:text-slate-300'}">
+          ${j.name}
+        </button>
+      `).join('');
+
+      listEl.innerHTML = html;
+    }
+
+    function openSection(sectionName) {
+      document.querySelectorAll('[data-section]').forEach(el => {
+        el.classList.toggle('hidden', el.dataset.section !== sectionName);
+      });
+
+      const titleEl = document.getElementById('topBarTitle');
+      if (titleEl && SECTION_TITLES[sectionName]) {
+        titleEl.textContent = SECTION_TITLES[sectionName];
+      }
+
+      Object.keys(SECTION_TITLES).forEach(name => {
+        const btn = document.getElementById(`menuBtn-${name}`);
+        if (!btn) return;
+        const isActive = name === sectionName;
+        btn.classList.toggle('bg-sky-500/15', isActive);
+        btn.classList.toggle('text-sky-600', isActive);
+        btn.classList.toggle('dark:text-sky-400', isActive);
+        btn.classList.toggle('text-slate-700', !isActive);
+        btn.classList.toggle('dark:text-slate-300', !isActive);
+      });
+
+      document.getElementById('sideMenu').classList.add('-translate-x-full');
+      document.getElementById('sideMenuOverlay').classList.add('hidden');
+      document.getElementById('jobSwitcherMenu').classList.add('hidden');
+    }
+
+    refreshJobSwitcher();
+    openSection('home');
   </script>
 </body>
 </html>
