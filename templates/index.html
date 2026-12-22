@@ -221,8 +221,7 @@
       </div>
     </section>
     <!-- Small confirmation message shown after the card hides -->
-     <p <p id="bannerFeedback" class="hidden text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 px-4 py-2.5 rounded-xl shadow-sm"></p>
-
+<p id="bannerFeedback" class="hidden text-xs font-medium text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 px-4 py-2.5 rounded-xl shadow-sm"></p>
     <!-- Summary KPI Cards (With Individual Eye Icons) -->
     <section data-section="home" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
@@ -266,8 +265,7 @@
       <div class="lg:col-span-4 space-y-6">
 
         <!-- Interactive Monthly Calendar -->
-        <section data-section="calendar" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">
-          <div class="flex items-center justify-between mb-2">
+<section id="interactiveCalendarSection" data-section="calendar" class="bg-white dark:bg-slate-900 p-5 rounded-2xl shadow-sm border border-slate-100 dark:border-slate-800">          <div class="flex items-center justify-between mb-2">
             <button onclick="changeMonth(-1)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium">&lt;</button>
             <h2 id="calendarMonthLabel" class="text-sm font-semibold text-slate-900 dark:text-white">Month Year</h2>
             <button onclick="changeMonth(1)" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xs font-medium">&gt;</button>
@@ -912,6 +910,12 @@
     function selectCalendarDate(dateStr) {
       document.getElementById('logDate').value = dateStr;
       document.getElementById('bannerDate').value = dateStr;
+      if (window.currentSection === 'home') {
+        renderCalendar();
+        renderBannerStatus();
+        renderSelectedDayDetails();
+        return;
+      }
       if (!isAllView() && activeBrush) {
         if (activeBrush.kind === 'shift') logByShiftType(activeBrush.shiftId, dateStr);
         else logSpecial(activeBrush.kind, dateStr);
@@ -1067,6 +1071,7 @@
       document.getElementById('eyeRateBtn').innerHTML = appData.privacy.rate ? EYE_OFF_SVG : EYE_OPEN_SVG;
 
       renderBannerStatus();
+      refreshJobSwitcher();
 
       const allTab = `<button onclick="selectJob('ALL')" class="px-3.5 py-1.5 rounded-xl text-xs font-semibold transition ${allMode ? 'bg-emerald-600 text-white' : 'bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 text-emerald-800 dark:text-emerald-300'}">All Jobs (Total)</button>`;
       const jobTabsHtml = appData.jobs.map(j => `
@@ -1075,9 +1080,9 @@
         </button>`).join('');
       document.getElementById('jobTabs').innerHTML = allTab + jobTabsHtml;
 
-      document.getElementById('checkInSection').classList.toggle('hidden', allMode);
-      document.getElementById('shiftTypesSection').classList.toggle('hidden', allMode);
-      document.getElementById('jobSetupSection').classList.toggle('hidden', allMode);
+      //document.getElementById('checkInSection').classList.toggle('hidden', allMode);
+     // document.getElementById('shiftTypesSection').classList.toggle('hidden', allMode);
+    //  document.getElementById('jobSetupSection').classList.toggle('hidden', allMode);
       document.getElementById('clearLogsBtn').classList.toggle('hidden', allMode);
       document.getElementById('jobColHeader').classList.toggle('hidden', !allMode);
 
@@ -1387,8 +1392,10 @@ const SECTION_TITLES = {
     }
 
     function openSection(sectionName) {
+      window.currentSection = sectionName;
       document.querySelectorAll('[data-section]').forEach(el => {
-        el.classList.toggle('hidden', el.dataset.section !== sectionName);
+        const isCalendarOnHome = sectionName === 'home' && el.id === 'interactiveCalendarSection';
+        el.classList.toggle('hidden', el.dataset.section !== sectionName && !isCalendarOnHome);
       });
 
       const titleEl = document.getElementById('topBarTitle');
@@ -1410,10 +1417,12 @@ const SECTION_TITLES = {
       document.getElementById('sideMenu').classList.add('-translate-x-full');
       document.getElementById('sideMenuOverlay').classList.add('hidden');
       document.getElementById('jobSwitcherMenu').classList.add('hidden');
+
+      if (sectionName !== 'home') {
+        document.getElementById('bannerFeedback').classList.add('hidden');
+      }
     }
-     if (sectionName !== 'home') {
-  document.getElementById('bannerFeedback').classList.add('hidden');
-}
+
     refreshJobSwitcher();
     openSection('home');
   </script>
