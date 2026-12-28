@@ -317,9 +317,14 @@
               Day Off (Unpaid)
             </button>
           </div>
-          <button onclick="removeSelectedShift()" id="btnRemoveShift" class="w-full mt-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium py-2 px-3 rounded-xl transition">
-            Remove Shift on Selected Date
-          </button>
+          <div class="grid grid-cols-2 gap-2 mt-2">
+            <button onclick="editSelectedShift()" id="btnEditShift" class="bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-medium py-2 px-3 rounded-xl transition">
+              Edit Selected Shift
+            </button>
+            <button onclick="removeSelectedShift()" id="btnRemoveShift" class="bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium py-2 px-3 rounded-xl transition">
+              Remove Shift
+            </button>
+          </div>
         </section>
 
         <!-- Create Shift Types (With Start & End Times) -->
@@ -493,6 +498,51 @@
       </div>
     </div>
   </div>
+
+  <!-- Edit Shift Modal -->
+<div id="editShiftModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
+  <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-5 space-y-4">
+    <div class="flex items-center justify-between">
+      <h3 class="text-base font-semibold text-slate-900 dark:text-white">Edit Shift</h3>
+      <button type="button" onclick="closeEditShiftModal()" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-lg leading-none">&times;</button>
+    </div>
+
+    <div class="space-y-3 text-sm">
+      <div>
+        <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Date</label>
+        <input id="editShiftDate" type="date" readonly class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-slate-100 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400" />
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Shift Type / Label</label>
+        <input id="editShiftLabel" type="text" placeholder="e.g. Evening" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-white" />
+      </div>
+
+      <div>
+        <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Entry Type</label>
+        <select id="editShiftKind" onchange="toggleEditHoursField()" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-white">
+          <option value="work">Work Shift</option>
+          <option value="holiday">Holiday (Paid)</option>
+          <option value="off">Day Off (Unpaid)</option>
+        </select>
+      </div>
+
+      <div id="editHoursWrapper">
+        <label class="block text-xs text-slate-500 dark:text-slate-400 mb-1">Total Paid Hours</label>
+        <input id="editShiftHours" type="number" step="0.01" min="0" placeholder="e.g. 7.5" class="w-full border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 bg-white dark:bg-slate-800 text-slate-900 dark:text-white" />
+      </div>
+    </div>
+
+    <div class="flex flex-col gap-2 pt-2">
+      <button type="button" onclick="saveEditedShift()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium py-2.5 rounded-xl transition">
+        Save Changes
+      </button>
+      <button type="button" onclick="closeEditShiftModal()" class="w-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-sm font-medium py-2.5 rounded-xl transition">
+        Cancel
+      </button>
+    </div>
+  </div>
+</div>
 
   <script>
     // ---- SVG Eye Icons ----
@@ -1237,6 +1287,7 @@
               <td class="py-2.5">${fmtHours(item.hours)}</td>
               <td class="py-2.5 font-semibold text-emerald-600 dark:text-emerald-400">${fmtWages(item.earning)}</td>
               <td class="py-2.5 text-xs text-slate-500 dark:text-slate-400">${item.note}</td>
+              <button onclick="openEditShiftModal('${job.id}', '${log.date}')" class="text-indigo-500 hover:text-indigo-700 text-xs font-medium mr-2">Edit</button>
               <td class="py-2.5 text-right"><button onclick="deleteLog('${item.jobId}', '${item.date}')" class="text-xs text-rose-500 hover:underline">Delete</button></td>
             </tr>`).join('');
 
@@ -1497,9 +1548,62 @@ const SECTION_TITLES = {
       if (!exists) return alert(`No shift logged on ${date} for "${job.name}".`);
       deleteLog(job.id, date);
     }
+    let editingShiftRef = { jobId: null, date: null };
+
+    function editSelectedShift() {
+      const date = document.getElementById('logDate').value;
+      if (!date || isAllView()) return;
+      openEditShiftModal(getActiveJob().id, date);
+    }
+
+    function openEditShiftModal(jobId, date) {
+      const job = appData.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const log = job.logs.find(item => item.date === date);
+      if (!log) return alert(`No shift logged on ${date} for "${job.name}".`);
+
+      editingShiftRef = { jobId, date };
+      document.getElementById('editShiftDate').value = log.date;
+      document.getElementById('editShiftLabel').value = log.label || '';
+      document.getElementById('editShiftKind').value = log.type || 'work';
+      document.getElementById('editShiftHours').value = log.hours || 0;
+      toggleEditHoursField();
+
+      document.getElementById('editShiftModal').classList.remove('hidden');
+    }
+
+    function closeEditShiftModal() {
+      document.getElementById('editShiftModal').classList.add('hidden');
+      editingShiftRef = { jobId: null, date: null };
+    }
+
+    function toggleEditHoursField() {
+      const kind = document.getElementById('editShiftKind').value;
+      document.getElementById('editHoursWrapper').classList.toggle('hidden', kind === 'off');
+    }
+
+    function saveEditedShift() {
+      const { jobId, date } = editingShiftRef;
+      if (!jobId || !date) return;
+      const job = appData.jobs.find(j => j.id === jobId);
+      if (!job) return;
+      const log = job.logs.find(item => item.date === date);
+      if (!log) return;
+
+      const kind = document.getElementById('editShiftKind').value;
+      log.type = kind;
+      log.label = document.getElementById('editShiftLabel').value.trim() || (kind === 'holiday' ? 'Holiday' : kind === 'off' ? 'Day Off' : 'Shift');
+      log.hours = kind === 'off' ? 0 : (parseFloat(document.getElementById('editShiftHours').value) || 0);
+
+      saveData();
+      closeEditShiftModal();
+      renderAll();
+    }
 
     refreshJobSwitcher();
     openSection('home');
+
+    
   </script>
 </body>
 </html>
