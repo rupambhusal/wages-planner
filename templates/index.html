@@ -1013,14 +1013,14 @@
 
     function renderSelectedDayDetails() {
       const card = document.getElementById('selectedDayDetailsCard');
-      if (!isAllView()) { card.classList.add('hidden'); return; }
       card.classList.remove('hidden');
 
       const dateStr = document.getElementById('logDate').value;
       document.getElementById('detailsDateTitle').textContent = dateStr;
 
+      const jobsToCheck = isAllView() ? appData.jobs : [getActiveJob()];
       const dayShifts = [];
-      appData.jobs.forEach(j => {
+      jobsToCheck.forEach(j => {
         const entry = j.logs.find(l => l.date === dateStr);
         if (entry) dayShifts.push({ ...entry, jobId: j.id, jobName: j.name });
       });
@@ -1513,7 +1513,7 @@ const SECTION_TITLES = {
     function openSection(sectionName) {
       window.currentSection = sectionName;
       document.querySelectorAll('[data-section]').forEach(el => {
-        const isCalendarOnHome = sectionName === 'home' && el.id === 'interactiveCalendarSection';
+        const isCalendarOnHome = sectionName === 'home' && (el.id === 'interactiveCalendarSection' || el.id === 'selectedDayDetailsCard');
         el.classList.toggle('hidden', el.dataset.section !== sectionName && !isCalendarOnHome);
       });
 
