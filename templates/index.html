@@ -686,11 +686,11 @@
     // ---- Dates ----
     function syncLogDate() {
       document.getElementById('bannerDate').value = document.getElementById('logDate').value;
-      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails();
+      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails(); updateEditTimeLink();
     }
     function syncBannerDate() {
       document.getElementById('logDate').value = document.getElementById('bannerDate').value;
-      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails();
+      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails(); updateEditTimeLink();
     }
 
     // ---- Banner: "How was the work?" (Late + Overtime Combined) ----
@@ -1007,7 +1007,7 @@
         else logSpecial(activeBrush.kind, dateStr);
         return;
       }
-      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails();
+      renderCalendar(); renderBannerStatus(); renderSelectedDayDetails(); updateEditTimeLink();
     }
 
     function renderSelectedDayDetails() {
@@ -1292,6 +1292,7 @@
 
       renderCalendar();
       renderSelectedDayDetails();
+      updateEditTimeLink();
 
       const barCtx = document.getElementById('earningsChart').getContext('2d');
       if (barChartInstance) barChartInstance.destroy();
@@ -1557,7 +1558,7 @@ const SECTION_TITLES = {
         wrapper.classList.add('hidden');
         return;
       }
-      const hasWorkShift = getActiveJob().logs.some(item => item.date === date && (!item.type || item.type === 'work'));
+      const hasWorkShift = getActiveJob().logs.some(item => item.date === date && item.type !== 'holiday' && item.type !== 'off');
       wrapper.classList.toggle('hidden', !hasWorkShift);
     }
 
@@ -1611,6 +1612,9 @@ const SECTION_TITLES = {
       log.endTime = end;
       log.breakMins = breakMins;
       log.hours = Number((paidMins / 60).toFixed(2));
+      log.baseStart = start;
+      log.baseEnd = end;
+      log.earning = log.hours * job.hourlyRate;
 
       saveData();
       closeEditShiftModal();
