@@ -1175,16 +1175,20 @@
 
       let displayLogs = [];
       let totalGross = 0, totalNet = 0, totalHours = 0, totalShifts = 0, totalHolidaysUsed = 0, totalHolidayAllowance = 0;
+      let earnedGrossSoFar = 0, doneHoursSoFar = 0;
 
       if (allMode) {
         appData.jobs.forEach(j => {
           totalHolidayAllowance += j.holidayAllowance;
           const pLogs = j.logs.filter(item => item.date >= j.periodStart && item.date <= j.periodEnd);
+          const doneLogs = pLogs.filter(item => item.date <= todayStr);
           const jGross = pLogs.reduce((s, l) => s + l.earning, 0);
           const jTax = j.taxEnabled ? (jGross * ((j.taxRate || 0) / 100)) + (j.fixedDeduction || 0) : 0;
           totalGross += jGross;
           totalNet += Math.max(0, jGross - jTax);
           totalHours += pLogs.reduce((s, l) => s + l.hours, 0);
+          earnedGrossSoFar += doneLogs.reduce((s, l) => s + l.earning, 0);
+          doneHoursSoFar += doneLogs.reduce((s, l) => s + l.hours, 0);
           totalShifts += pLogs.filter(l => l.type !== 'off').length;
           totalHolidaysUsed += j.logs.filter(l => l.type === 'holiday').length;
           j.logs.forEach(l => displayLogs.push({ ...l, jobId: j.id, jobName: j.name }));
@@ -1193,9 +1197,9 @@
 
         document.getElementById('earnedCardLabel').textContent = 'Total Wages (All Jobs)';
         document.getElementById('totalEarnedCard').textContent = fmtWages(totalGross);
-        document.getElementById('takeHomeSubtext').textContent = `Est. take-home: ${fmtWages(totalNet)}`;
+        document.getElementById('takeHomeSubtext').textContent = `${fmtWages(earnedGrossSoFar)} earned so far • Take-home: ${fmtWages(totalNet)}`;
         document.getElementById('totalHoursCard').textContent = fmtHours(totalHours);
-       document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts • •• hrs done' : `${totalShifts} shifts logged • ${totalHours.toFixed(2).replace(/\.00$/, '')} hrs done`;
+        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts • •• hrs done' : `${totalShifts} shifts logged • ${doneHoursSoFar.toFixed(2).replace(/\.00$/, '')} hrs done`;
     // document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
         document.getElementById('rateCardLabel').textContent = 'Avg Pay per Hour';
         document.getElementById('rateCard').textContent = totalHours > 0 ? fmtRate(totalGross / totalHours) : fmtRate(0);
@@ -1241,10 +1245,13 @@
         }).join('');
 
         const periodLogs = job.logs.filter(item => item.date >= job.periodStart && item.date <= job.periodEnd);
+        const doneLogs = periodLogs.filter(item => item.date <= todayStr);
         totalGross = periodLogs.reduce((sum, item) => sum + item.earning, 0);
+        earnedGrossSoFar = doneLogs.reduce((sum, item) => sum + item.earning, 0);
         const taxAmount = job.taxEnabled ? (totalGross * ((job.taxRate || 0) / 100)) + (job.fixedDeduction || 0) : 0;
         totalNet = Math.max(0, totalGross - taxAmount);
         totalHours = periodLogs.reduce((sum, item) => sum + item.hours, 0);
+        doneHoursSoFar = doneLogs.reduce((sum, item) => sum + item.hours, 0);
         totalShifts = periodLogs.filter(item => item.type !== 'off').length;
         totalHolidaysUsed = job.logs.filter(item => item.type === 'holiday').length;
         displayLogs = job.logs.map(l => ({ ...l, jobId: job.id, jobName: job.name }));
@@ -1255,9 +1262,9 @@
 
         document.getElementById('earnedCardLabel').textContent = 'Total Wages';
         document.getElementById('totalEarnedCard').textContent = fmtWages(totalGross);
-        document.getElementById('takeHomeSubtext').textContent = job.taxEnabled ? `Est. take-home: ${fmtWages(totalNet)}` : `${job.periodStart} to ${job.periodEnd}`;
+        document.getElementById('takeHomeSubtext').textContent = job.taxEnabled ? `${fmtWages(earnedGrossSoFar)} earned so far • Take-home: ${fmtWages(totalNet)}` : `${fmtWages(earnedGrossSoFar)} earned so far`;
         document.getElementById('totalHoursCard').textContent = fmtHours(totalHours);
-        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts • •• hrs done' : `${totalShifts} shifts logged • ${totalHours.toFixed(2).replace(/\.00$/, '')} hrs done`;
+        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts • •• hrs done' : `${totalShifts} shifts logged • ${doneHoursSoFar.toFixed(2).replace(/\.00$/, '')} hrs done`;
         //document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
         document.getElementById('rateCardLabel').textContent = 'Pay per Hour';
         document.getElementById('rateCard').textContent = fmtRate(job.hourlyRate);
