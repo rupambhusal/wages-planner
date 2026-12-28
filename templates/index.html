@@ -646,6 +646,7 @@
     document.getElementById('bannerDate').value = todayStr;
 
     function saveData() {
+      appData.lastUpdated = Date.now();
       localStorage.setItem('wages_planner_v3', JSON.stringify(appData));
       fetch('/api/data', {
         method: 'POST',
@@ -1349,20 +1350,22 @@
       try {
         const res = await fetch('/api/data');
         const saved = await res.json();
-        const serverHasLogs = saved && saved.jobs && saved.jobs.some(j => j.logs && j.logs.length > 0);
-        const localHasLogs = localData && localData.jobs && localData.jobs.some(j => j.logs && j.logs.length > 0);
+        const serverTime = (saved && saved.lastUpdated) ? saved.lastUpdated : 0;
+        const localTime = (localData && localData.lastUpdated) ? localData.lastUpdated : 0;
 
-        if (saved && saved.jobs && (serverHasLogs || !localHasLogs)) {
+        if (saved && saved.jobs && serverTime > localTime) {
           appData = saved;
           localStorage.setItem('wages_planner_v3', JSON.stringify(appData));
         } else if (localData && localData.jobs) {
           appData = localData;
-          // Push your phone's saved copy back up to Render
           fetch('/api/data', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(appData)
           }).catch(() => {});
+        } else if (saved && saved.jobs) {
+          appData = saved;
+          localStorage.setItem('wages_planner_v3', JSON.stringify(appData));
         }
 
         if (!appData.privacy) appData.privacy = { wages: false, shifts: false, rate: false };
