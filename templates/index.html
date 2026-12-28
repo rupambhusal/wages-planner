@@ -1287,9 +1287,10 @@
               <td class="py-2.5">${fmtHours(item.hours)}</td>
               <td class="py-2.5 font-semibold text-emerald-600 dark:text-emerald-400">${fmtWages(item.earning)}</td>
               <td class="py-2.5 text-xs text-slate-500 dark:text-slate-400">${item.note}</td>
-              <button onclick="openEditShiftModal('${job.id}', '${log.date}')" class="text-indigo-500 hover:text-indigo-700 text-xs font-medium mr-2">Edit</button>
-              <td class="py-2.5 text-right"><button onclick="deleteLog('${item.jobId}', '${item.date}')" class="text-xs text-rose-500 hover:underline">Delete</button></td>
-            </tr>`).join('');
+            <td class="py-2.5 text-right whitespace-nowrap">
+                <button onclick="openEditShiftModal('${item.jobId}', '${item.date}')" class="text-indigo-500 hover:text-indigo-700 text-xs font-medium mr-2">Edit</button>
+                <button onclick="deleteLog('${item.jobId}', '${item.date}')" class="text-xs text-rose-500 hover:underline">Delete</button>
+              </td></tr>`).join('');
 
       renderCalendar();
       renderSelectedDayDetails();
