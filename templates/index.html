@@ -598,6 +598,7 @@
     document.getElementById('bannerDate').value = todayStr;
 
     function saveData() {
+      localStorage.setItem('wages_planner_v3', JSON.stringify(appData));
       fetch('/api/data', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -1146,7 +1147,8 @@
         document.getElementById('totalEarnedCard').textContent = fmtWages(totalGross);
         document.getElementById('takeHomeSubtext').textContent = `Est. take-home: ${fmtWages(totalNet)}`;
         document.getElementById('totalHoursCard').textContent = fmtHours(totalHours);
-        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
+       document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts • •• hrs done' : `${totalShifts} shifts logged • ${totalHours.toFixed(2).replace(/\.00$/, '')} hrs done`;
+    // document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
         document.getElementById('rateCardLabel').textContent = 'Avg Pay per Hour';
         document.getElementById('rateCard').textContent = totalHours > 0 ? fmtRate(totalGross / totalHours) : fmtRate(0);
         document.getElementById('shiftCountText').textContent = `Across ${appData.jobs.length} jobs`;
@@ -1207,7 +1209,8 @@
         document.getElementById('totalEarnedCard').textContent = fmtWages(totalGross);
         document.getElementById('takeHomeSubtext').textContent = job.taxEnabled ? `Est. take-home: ${fmtWages(totalNet)}` : `${job.periodStart} to ${job.periodEnd}`;
         document.getElementById('totalHoursCard').textContent = fmtHours(totalHours);
-        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
+        document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts • •• hrs done' : `${totalShifts} shifts logged • ${totalHours.toFixed(2).replace(/\.00$/, '')} hrs done`;
+        //document.getElementById('totalShiftsText').textContent = appData.privacy.shifts ? '•• shifts logged' : `${totalShifts} shifts logged`;
         document.getElementById('rateCardLabel').textContent = 'Pay per Hour';
         document.getElementById('rateCard').textContent = fmtRate(job.hourlyRate);
         document.getElementById('shiftCountText').textContent = `${job.shiftTypes.length} shift types saved`;
@@ -1282,16 +1285,33 @@
     }
 
     async function loadFromDatabase() {
+      const localRaw = localStorage.getItem('wages_planner_v3');
+      const localData = localRaw ? JSON.parse(localRaw) : null;
+
       try {
         const res = await fetch('/api/data');
         const saved = await res.json();
-        if (saved && saved.jobs) {
+        const serverHasLogs = saved && saved.jobs && saved.jobs.some(j => j.logs && j.logs.length > 0);
+        const localHasLogs = localData && localData.jobs && localData.jobs.some(j => j.logs && j.logs.length > 0);
+
+        if (saved && saved.jobs && (serverHasLogs || !localHasLogs)) {
           appData = saved;
-          if (!appData.privacy) appData.privacy = { wages: false, shifts: false, rate: false };
-          if (typeof appData.darkMode === 'undefined') appData.darkMode = false;
+          localStorage.setItem('wages_planner_v3', JSON.stringify(appData));
+        } else if (localData && localData.jobs) {
+          appData = localData;
+          // Push your phone's saved copy back up to Render
+          fetch('/api/data', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(appData)
+          }).catch(() => {});
         }
+
+        if (!appData.privacy) appData.privacy = { wages: false, shifts: false, rate: false };
+        if (typeof appData.darkMode === 'undefined') appData.darkMode = false;
       } catch (err) {
         console.error('Could not load from database:', err);
+        if (localData && localData.jobs) appData = localData;
       }
       renderAll();
     }
