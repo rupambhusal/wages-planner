@@ -15,6 +15,26 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 </head>
 <body class="pt-16 bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 font-sans transition-colors duration-200">
+<!-- Full-Screen Welcome Splash Screen -->
+  <div id="welcomeSplash" onclick="dismissWelcomeSplash()"
+    class="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-950/95 backdrop-blur-md text-white p-6 cursor-pointer transition-all duration-500 ease-out select-none">
+    <div id="welcomeSplashContent" class="max-w-sm w-full text-center space-y-5 transition-all duration-500 ease-out">
+      <div class="space-y-1.5">
+        <p id="welcomeGreeting" class="text-xs font-semibold uppercase tracking-[0.2em] text-indigo-400">Welcome</p>
+        <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-white">Welcome, Rupam</h1>
+        <p id="welcomeDateLabel" class="text-sm text-slate-400"></p>
+      </div>
+
+      <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-4 shadow-2xl space-y-2.5 text-left">
+        <p class="text-[11px] font-semibold uppercase tracking-wide text-slate-400 text-center">Today's Shift</p>
+        <div id="welcomeShiftsList" class="space-y-2">
+          <p class="text-xs text-slate-400 text-center py-2">Loading your schedule...</p>
+        </div>
+      </div>
+
+      <p class="text-xs text-slate-400 animate-pulse pt-2">Tap anywhere to continue</p>
+    </div>
+  </div>
 
   <!-- Fixed Top Bar -->
 <header class="fixed top-0 left-0 right-0 z-40 h-14 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-b border-slate-200 dark:border-slate-700 px-3 flex items-center justify-between shadow-sm">
@@ -1342,6 +1362,60 @@
         });
       }
     }
+    
+    function renderWelcomeSplash() {
+      const splash = document.getElementById('welcomeSplash');
+      if (!splash) return;
+
+      const hour = new Date().getHours();
+      const greet = hour < 12 ? 'Good Morning' : (hour < 18 ? 'Good Afternoon' : 'Good Evening');
+      document.getElementById('welcomeGreeting').textContent = greet;
+
+      const dateObj = new Date(todayStr + 'T00:00:00');
+      document.getElementById('welcomeDateLabel').textContent = dateObj.toLocaleDateString('en-GB', {
+        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+      });
+
+      const todayShifts = [];
+      (appData.jobs || []).forEach(j => {
+        const entry = (j.logs || []).find(l => l.date === todayStr);
+        if (entry) todayShifts.push({ ...entry, jobName: j.name });
+      });
+
+      const listEl = document.getElementById('welcomeShiftsList');
+      if (todayShifts.length === 0) {
+        listEl.innerHTML = `<p class="text-sm text-slate-300 text-center py-2">No shift scheduled today.</p>`;
+      } else {
+        listEl.innerHTML = todayShifts.map(s => {
+          const timeText = s.startTime
+            ? `${formatTime12(s.startTime)} – ${formatTime12(s.endTime)}`
+            : (s.type === 'holiday' ? 'Paid holiday' : 'Unpaid day off');
+          return `
+            <div class="flex items-center justify-between gap-3 bg-slate-800/80 border border-slate-700/70 rounded-xl px-3.5 py-2.5">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${s.color}"></span>
+                  <p class="text-sm font-semibold text-white truncate">${s.jobName} — ${s.label}</p>
+                </div>
+                <p class="text-xs text-slate-300 mt-0.5">${timeText}</p>
+              </div>
+              ${s.hours > 0 ? `<span class="text-xs font-semibold text-emerald-400 shrink-0">${s.hours} hrs</span>` : ''}
+            </div>`;
+        }).join('');
+      }
+    }
+
+    function dismissWelcomeSplash() {
+      const splash = document.getElementById('welcomeSplash');
+      const content = document.getElementById('welcomeSplashContent');
+      if (!splash || splash.dataset.closing === 'true') return;
+      splash.dataset.closing = 'true';
+
+      splash.classList.add('opacity-0', 'pointer-events-none');
+      if (content) content.classList.add('scale-95', 'translate-y-4');
+
+      setTimeout(() => splash.classList.add('hidden'), 500);
+    }
 
     async function loadFromDatabase() {
       const localRaw = localStorage.getItem('wages_planner_v3');
@@ -1375,6 +1449,7 @@
         if (localData && localData.jobs) appData = localData;
       }
       renderAll();
+      renderWelcomeSplash();
     }
 
     function exportBackupJSON() {
